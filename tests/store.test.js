@@ -140,6 +140,86 @@ test('what was read becomes the score', () => {
   assert.equal(scoreText(t.s.score), 'c');
 });
 
+test('a key changes the chosen note, as long as it was; with none chosen it is added at the end', () => {
+  const t = make('c2d');
+  t.select(0);
+  assert.equal(t.writeNote(4), true);
+  assert.equal(scoreText(t.s.score), 'g2d');
+  assert.equal(t.s.selected, 0, 'still chosen: another key changes it again');
+  t.writeNote(-1);
+  assert.equal(scoreText(t.s.score), 'z2d');
+  assert.equal(t.writeNote(9), false);
+  t.select(0);
+  t.writeNote(2);
+  assert.equal(scoreText(t.s.score), 'z2de2', 'added, with the length last shown');
+});
+
+test('a note is added after the chosen one, the same as it, and becomes the chosen one', () => {
+  const t = make('c2d');
+  assert.equal(t.insertNote(), false, 'none is chosen');
+  t.select(0);
+  assert.equal(t.insertNote(), true);
+  assert.equal(scoreText(t.s.score), 'c2c2d');
+  assert.equal(t.s.selected, 1);
+  t.writeNote(2);
+  assert.equal(scoreText(t.s.score), 'c2e2d');
+});
+
+test('after a note is erased, the length shown is the one of the note then chosen', () => {
+  const t = make('c4d');
+  t.select(1);
+  t.removeNote();
+  assert.deepEqual([t.s.selected, t.s.beats], [0, 4]);
+});
+
+test('with nothing written, a reading that has ended is written down, and its notes are changed like any others', () => {
+  const t = make();
+  t.startReading('hand');
+  t.push(n({ state: 'hand', seq: 1, shown: 'b' }));
+  t.push(n({ state: 'hand', seq: 2, shown: 'g' }));
+  assert.equal(t.takeReading(), false, 'the robot still reads');
+  t.push({ type: 'state', state: 'idle' });
+  assert.equal(t.takeReading(), true);
+  assert.deepEqual(t.s.score.map((e) => e.n), [4, 2]);
+  assert.equal(t.s.taken, true);
+  assert.equal(t.read().length, 0, 'the reading is now the score: nothing to compare it with');
+  t.push({ type: 'p', run: 1, seq: 3, shown: 'r', onset: 0 });
+  assert.equal(t.read().length, 0, 'a late line of that reading is not heard');
+  t.select(1);
+  assert.equal(t.s.taken, false);
+  t.writeNote(0);
+  assert.deepEqual(t.s.score.map((e) => e.n), [4, 0]);
+});
+
+test('a reading does not take the place of what is written, unless asked', () => {
+  const t = make('c');
+  t.push(n({ seq: 1, shown: 'b' }));
+  t.push({ type: 'state', state: 'idle' });
+  assert.equal(t.takeReading(), false);
+  assert.equal(scoreText(t.s.score), 'c');
+});
+
+test('an erased score does not fill again with what was read, and "undo" brings it back', () => {
+  for (const erase of [(t) => t.clearScore(), (t) => t.removeNote()]) {
+    const t = make('c');
+    t.push(n({ seq: 1, shown: 'b' }));
+    t.push({ type: 'state', state: 'idle' });
+    erase(t);
+    assert.deepEqual(t.s.score, []);
+    assert.equal(t.read().length, 0);
+    assert.equal(t.takeReading(), false);
+    t.undo();
+    assert.equal(scoreText(t.s.score), 'c');
+  }
+});
+
+test('a new reading begins with no note chosen', () => {
+  const t = make('cd');
+  t.select(1);
+  t.startReading('drive');
+  assert.equal(t.s.selected, -1);
+});
+
 test('a choice the person has just made is not taken back by the robot\'s older word', () => {
   const t = make();
   t.chooseSpeed(150, 1000);

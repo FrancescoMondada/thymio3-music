@@ -239,11 +239,19 @@ export default function App() {
   const place = useCallback((x) => { if (sourceRef.current === 'virtual') { if (soundRef.current) wakeSound(); dragged.current = true; sim.current.place(x); } }, []);
 
   // ---- the score ---------------------------------------------------------------------------------------------------
-  const add = useCallback((n) => {
-    endListening();
-    if (tele.current.addNote(n) && n !== REST && soundRef.current && tele.current.s.state === 'idle') playNote(n, tele.current.s.instrument, 0.4);
-  }, [endListening]);
   const edit = useCallback((change) => { endListening(); change(tele.current); }, [endListening]);
+  // Touching the music while the robot reads stops it; what it has read with nothing written is written down first, to be changed.
+  const change = useCallback((fn) => {
+    const s = tele.current.s;
+    if (s.state !== 'idle') {
+      if (!s.score.length) tele.current.copyReading();
+      stop();
+    }
+    edit(fn);
+  }, [stop, edit]);
+  const add = useCallback((n) => change((store) => {
+    if (store.writeNote(n) && n !== REST && soundRef.current) playNote(n, store.s.instrument, 0.4);
+  }), [change]);
   const listen = useCallback(() => {
     if (stopListening.current) { endListening(); return; }
     const s = tele.current.s;
@@ -289,7 +297,7 @@ export default function App() {
   const live = source === 'robot';
   const online = snap.running && (!live || snap.link.status === 'connected');
   const keyState = useRef({});
-  keyState.current = { snap, online, add, edit, listen, read, stop, settings, covered: manual || help || !!qr || !!panel };
+  keyState.current = { snap, online, add, change, listen, read, stop, settings, covered: manual || help || !!qr || !!panel };
   useEffect(() => {
     const on = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -303,16 +311,16 @@ export default function App() {
       const digit = /^[0-6]$/.test(e.key) ? Number(e.key) : null;
       if (digit != null) k.add(digit === 0 ? REST : NOTES[digit - 1].n);
       else if (e.key === 'l' || e.key === 'L') k.listen();
-      else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); k.edit((s) => s.removeNote()); }
+      else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); k.change((s) => s.removeNote()); }
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const n = k.snap.score.length;
         if (!n) return;
         e.preventDefault();
         const from = k.snap.selected;
         const to = from < 0 ? (e.key === 'ArrowLeft' ? n - 1 : 0) : Math.max(0, Math.min(n - 1, from + (e.key === 'ArrowLeft' ? -1 : 1)));
-        if (to !== from) k.edit((s) => s.select(to));
-      } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && k.snap.selected >= 0) { e.preventDefault(); k.edit((s) => s.shiftPitch(e.key === 'ArrowUp' ? 1 : -1)); }
-      else if (e.key === 'Escape' && k.snap.selected >= 0) k.edit((s) => s.select(-1));
+        if (to !== from) k.change((s) => s.select(to));
+      } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && k.snap.selected >= 0) { e.preventDefault(); k.change((s) => s.shiftPitch(e.key === 'ArrowUp' ? 1 : -1)); }
+      else if (e.key === 'Escape' && k.snap.selected >= 0) k.change((s) => s.select(-1));
       else if (e.key === ' ' && tag !== 'BUTTON' && !e.target?.closest?.('[role="button"]') && k.online) {
         e.preventDefault();
         if (k.snap.state !== 'idle') k.stop(); else if (sourceRef.current === 'robot' || k.snap.score.length) k.read('drive');
@@ -341,6 +349,18 @@ export default function App() {
   const current = listening ? playhead : readingPlace;
   // the page scrolls after the music, but not under the finger of someone who moves the virtual robot by hand
   const follow = listening || snap.state === 'drive' || (live && snap.state === 'hand');
+
+  // A robot that rolls and has come to the black after the last colour has read everything: it is stopped (after a moment, in case it
+  // goes on), so that the buttons and the notes are free again.
+  const readAll = snap.state === 'drive' && snap.reading.active && !active && heardRead.length > 0;
+  useEffect(() => {
+    if (!readAll) return undefined;
+    const id = setTimeout(stop, 800);
+    return () => clearTimeout(id);
+  }, [readAll, stop]);
+  // with nothing written, what has been read is then the score: its notes are changed and erased like any others
+  const toTake = ghost && snap.state === 'idle' && !snap.reading.active;
+  useEffect(() => { if (toTake) tele.current.takeReading(); }, [toTake]);
 
   const tools = [['songs', MusicIcon, t.tools.songs], ['prepare', ScissorsIcon, t.tools.prepare], ['robot', RobotIcon, t.tools.robot]];
 
@@ -393,9 +413,9 @@ export default function App() {
           label={t.score.title}
           over={(
             <Bubble
-              t={t} score={snap.score} selected={snap.selected} check={check} onSpeed={() => setPanel('robot')}
+              t={t} score={snap.score} selected={snap.selected} check={check} onSpeed={() => setPanel('robot')} taken={snap.taken}
               onShift={(d) => edit((s) => s.shiftPitch(d))} onMove={(d) => edit((s) => s.moveNote(d))} onRemove={() => edit((s) => s.removeNote())}
-              onDone={() => edit((s) => s.select(-1))} onCopy={() => edit((s) => s.copyReading())}
+              onInsert={() => edit((s) => s.insertNote())} onDone={() => edit((s) => s.select(-1))} onCopy={() => edit((s) => s.copyReading())}
               online={online} sending={sending} state={snap.state} edge={snap.edge} live={live} result={result} read={heardRead} mode={snap.reading.mode} active={active}
             />
           )}
@@ -404,7 +424,7 @@ export default function App() {
             <>
               <Track
                 t={t} lang={lang} height={height} lengths={lengths} events={shownEvents} stripes={ghost ? stripesFromScore(heardRead, snap.unit) : stripes} unit={snap.unit} ghost={ghost}
-                selected={ghost ? -1 : snap.selected} current={current} marks={marks} onSelect={ghost ? null : (i) => edit((s) => s.select(i))}
+                selected={ghost ? -1 : snap.selected} current={current} marks={marks} onSelect={(i) => change((s) => s.select(i))}
                 robot={live ? null : { x: snap.x, state: snap.state, shown: snap.shown, seen: floorColourAt(stripes, snap.x), edge: snap.edge, onPlace: place }}
                 follow={follow}
               />
@@ -418,15 +438,16 @@ export default function App() {
           )}
         </Paper>
         <Dock
-          t={t} count={snap.score.length} beats={snap.beats} busy={snap.state !== 'idle'} online={online} sending={sending} virtual={!live} listening={listening} canUndo={snap.history.length > 0}
+          t={t} count={snap.score.length} chosen={snap.score[snap.selected]?.n ?? null} beats={snap.beats} busy={snap.state !== 'idle'} online={online} sending={sending} virtual={!live} listening={listening} canUndo={snap.history.length > 0}
           onAdd={add} onBeats={(d) => edit((s) => s.setBeats(d))} onListen={listen} onDrive={() => read('drive')} onHand={() => read('hand')} onStop={stop}
-          onHome={() => place(startX())} onUndo={() => edit((s) => s.undo())} onErase={() => edit((s) => s.removeNote())}
+          onHome={() => place(startX())} onUndo={() => edit((s) => s.undo())} onErase={() => change((s) => s.removeNote())}
+          onClear={() => change((s) => s.clearScore())}
         />
       </main>
 
       {panel === 'songs' && (
         <Panel t={t} title={t.tools.songs} onClose={closePanel}>
-          <Songs t={t} hasScore={snap.score.length > 0} onSong={(id) => { example(id); closePanel(); }} onClear={() => { edit((s) => s.clearScore()); closePanel(); }} />
+          <Songs t={t} onSong={(id) => { example(id); closePanel(); }} />
         </Panel>
       )}
       {panel === 'prepare' && (

@@ -48,7 +48,7 @@ export default function Track({ t, lang, events, stripes, unit, height, lengths 
   const [ref, size] = useSize({ width: 800, height: ROW_H });
   const svg = useRef(null);
   const [drag, setDrag] = useState(null);            // while the robot is dragged: { offset }
-  const zoom = zoomFor(size.width, height);
+  const zoom = zoomFor(size.width || 800, height);       // (a box measured with no width yet: a pane that is just opening)
   const layout = layoutTrack(events, size.width / zoom, unit);
   const pieces = stripPieces(layout, stripes);
   const spot = robot && events.length ? robotSpot(layout, robot.x) : null;

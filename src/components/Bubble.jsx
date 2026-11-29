@@ -1,6 +1,6 @@
 import React from 'react';
-import { ArrowUpIcon, ArrowDownIcon, ChevronIcon, CheckIcon, TrashIcon, CopyIcon, WarnIcon } from '../icons.jsx';
-import { NOTES } from '../spec.js';
+import { ArrowUpIcon, ArrowDownIcon, ChevronIcon, CheckIcon, TrashIcon, PlusIcon, CopyIcon, WarnIcon } from '../icons.jsx';
+import { NOTES, SCORE_MAX } from '../spec.js';
 import { fmt, beatsText } from '../i18n.js';
 
 // The sentence that says how what was read compares with the wanted score
@@ -21,7 +21,9 @@ export function verdict(t, result, read) {
 }
 
 // What there is to say now, if anything: [the sentence, its kind]. What the reading shows comes first, then what the robot is doing.
-export function saying(t, { online, sending, state, edge, live, result, read }) {
+export function saying(t, { online, sending, state, edge, live, result, read, taken }) {
+  // (the notes just written down can be changed whatever the robot does)
+  if (taken && state === 'idle') return [t.reading.taken, 'taken'];
   if (!online) return [t.robot.state.offline, 'quiet'];
   if (sending) return [t.robot.state.sending, 'quiet'];
   const said = verdict(t, result, read);
@@ -32,7 +34,7 @@ export function saying(t, { online, sending, state, edge, live, result, read }) 
 }
 
 // Laid on the bottom of the score: what the robot and the reading have to say, or, when a note is chosen, what can be done with it.
-export default function Bubble({ t, score, selected, check, onSpeed, onShift, onMove, onRemove, onDone, onCopy, ...now }) {
+export default function Bubble({ t, score, selected, check, onSpeed, onShift, onMove, onRemove, onInsert, onDone, onCopy, ...now }) {
   const { state, read, mode, active, result } = now;
   const chosen = state === 'idle' ? score[selected] : null;
   const [text, kind] = saying(t, now);
@@ -42,12 +44,16 @@ export default function Bubble({ t, score, selected, check, onSpeed, onShift, on
       {check.tooFast && !chosen && <button type="button" className="bubble warn-bubble" onClick={onSpeed}><WarnIcon size={18} /><span>{fmt(t.robot.tooFast, { n: check.safe })}</span></button>}
       {chosen && (
         <div className="bubble note-tools" role="group" aria-label={fmt(t.score.chosen, { i: selected + 1 })}>
-          <button type="button" className="tool-round back" onClick={() => onMove(-1)} disabled={selected === 0} aria-label={t.score.earlier} title={t.score.earlier}><ChevronIcon size={26} /></button>
-          <button type="button" className="tool-round" onClick={() => onShift(-1)} disabled={chosen.n <= 0} aria-label={t.score.lower} title={t.score.lower}><ArrowDownIcon size={26} /></button>
-          <button type="button" className="tool-round" onClick={() => onShift(1)} disabled={chosen.n < 0 || chosen.n === NOTES.length - 1} aria-label={t.score.higher} title={t.score.higher}><ArrowUpIcon size={26} /></button>
-          <button type="button" className="tool-round" onClick={() => onMove(1)} disabled={selected === score.length - 1} aria-label={t.score.later} title={t.score.later}><ChevronIcon size={26} /></button>
-          <button type="button" className="tool-round" onClick={onRemove} aria-label={t.score.remove} title={t.score.remove}><TrashIcon size={24} /></button>
-          <button type="button" className="tool-round ok" onClick={onDone} aria-label={t.score.done} title={t.score.done}><CheckIcon size={26} /></button>
+          <p>{t.score.changeHint}</p>
+          <div>
+            <button type="button" className="tool-round back" onClick={() => onMove(-1)} disabled={selected === 0} aria-label={t.score.earlier} title={t.score.earlier}><ChevronIcon size={26} /></button>
+            <button type="button" className="tool-round" onClick={() => onShift(-1)} disabled={chosen.n <= 0} aria-label={t.score.lower} title={t.score.lower}><ArrowDownIcon size={26} /></button>
+            <button type="button" className="tool-round" onClick={() => onShift(1)} disabled={chosen.n < 0 || chosen.n === NOTES.length - 1} aria-label={t.score.higher} title={t.score.higher}><ArrowUpIcon size={26} /></button>
+            <button type="button" className="tool-round" onClick={() => onMove(1)} disabled={selected === score.length - 1} aria-label={t.score.later} title={t.score.later}><ChevronIcon size={26} /></button>
+            <button type="button" className="tool-round insert" onClick={onInsert} disabled={score.length >= SCORE_MAX} aria-label={t.score.insert} title={t.score.insert}><PlusIcon size={26} /></button>
+            <button type="button" className="tool-round remove" onClick={onRemove} aria-label={t.score.remove} title={t.score.remove}><TrashIcon size={24} /></button>
+            <button type="button" className="tool-round ok" onClick={onDone} aria-label={t.score.done} title={t.score.done}><CheckIcon size={26} /></button>
+          </div>
         </div>
       )}
       {/* (always in the page, so that a reader of the screen hears what appears in it) */}

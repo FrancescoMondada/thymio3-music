@@ -28,6 +28,7 @@ function fresh() {
     selected: -1,                         // the event of the score that is chosen (-1: none, new notes go at the end)
     beats: 1,                             // the length a new note gets
     history: [],                          // earlier scores, for "undo"
+    taken: false,                         // what was read has just been written into the score: the page says so
     unit: UNIT_DEFAULT,                   // the length of a beat on the floor, mm
     x: startX(),                          // where the virtual robot's colour sensor is on the strip, mm
     cal: { fw: FACTORY_15CM_TICKS, bw: FACTORY_15CM_TICKS, known: false },
@@ -75,7 +76,10 @@ export class Telemetry {
     const next = cleanScore(score);
     if (remember) this.s.history = [...this.s.history.slice(-(HISTORY_MAX - 1)), this.s.score];
     this.s.score = next;
+    this.s.taken = false;
     if (this.s.selected >= next.length) this.s.selected = next.length - 1;
+    // an erased score takes what was read with it: an old reading must not come back into the empty page
+    if (!next.length) this.s.reading = noReading(this.s.reading.run ?? this.s.reading.ignore);
     this.publish();
   }
 
@@ -90,7 +94,25 @@ export class Telemetry {
     return true;
   }
 
+  // A key of the xylophone: the chosen note (or rest) becomes this one, as long as it was; with none chosen it is added at the end.
+  writeNote(n) {
+    const i = this.s.selected;
+    if (i < 0) return this.addNote(n);
+    if (!(n === REST || NOTES[n])) return false;
+    if (this.s.score[i].n !== n) this.setScore(this.s.score.map((e, k) => (k === i ? { ...e, n } : e)));
+    return true;
+  }
+
+  // One more note after the chosen one, the same as it, which is then chosen: the keys change it.
+  insertNote() {
+    const e = this.s.score[this.s.selected];
+    if (!e) return false;
+    this.s.beats = e.d;
+    return this.addNote(e.n);
+  }
+
   select(i) {
+    this.s.taken = false;
     this.s.selected = Number.isInteger(i) && i >= 0 && i < this.s.score.length && i !== this.s.selected ? i : -1;
     if (this.s.selected >= 0) this.s.beats = this.s.score[this.s.selected].d;
     this.publish();
@@ -131,6 +153,7 @@ export class Telemetry {
     const i = this.s.selected >= 0 ? this.s.selected : this.s.score.length - 1;
     const score = this.s.score.filter((_, k) => k !== i);
     if (this.s.selected >= 0) this.s.selected = score.length ? Math.max(0, i - 1) : -1;
+    if (this.s.selected >= 0) this.s.beats = score[this.s.selected].d;
     this.setScore(score);
   }
 
@@ -151,12 +174,22 @@ export class Telemetry {
 
   setUnit(mm) { this.s.unit = clampUnit(mm); this.publish(); }
 
-  // What the robot has read becomes the score being written.
+  // What the robot has read becomes the score being written, to be changed like any other ("undo" brings the earlier one back).
   copyReading() {
     const read = this.read();
-    if (!read.length) return;
+    if (!read.length) return false;
     this.s.selected = -1;
-    this.setScore(read.map(({ n, d }) => ({ n, d })));
+    this.forgetReading();
+    this.setScore(read);
+    this.s.taken = true;
+    this.publish();
+    return true;
+  }
+
+  // A reading that has ended while nothing was written: it is written down without being asked. True when it was.
+  takeReading() {
+    if (this.s.score.length || this.s.state !== 'idle' || this.s.reading.active) return false;
+    return this.copyReading();
   }
 
   // ---- the instrument and the speed ----------------------------------------------------------------
@@ -169,6 +202,8 @@ export class Telemetry {
   startReading(mode) {
     const r = this.s.reading;
     this.s.reading = { ...noReading(r.run ?? r.ignore), mode };
+    this.s.selected = -1;
+    this.s.taken = false;
     this.publish();
   }
 
