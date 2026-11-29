@@ -2,7 +2,7 @@ import React from 'react';
 import Staff from './Staff.jsx';
 import { CopyIcon } from '../icons.jsx';
 import { compare } from '../score.js';
-import { fmt } from '../i18n.js';
+import { fmt, beatsText } from '../i18n.js';
 
 // The sentence that says how what was read compares with the wanted score
 export function verdict(t, result, read) {
@@ -15,7 +15,7 @@ export function verdict(t, result, read) {
     case 'done': return t.reading.done;
     case 'wrong': return fmt(t.reading.wrong, { i: at + 1, read: name(read[at]), expected: name(target[at]) });
     case 'extra': return fmt(t.reading.extra, { i: at + 1 });
-    case 'rhythm': return fmt(t.reading.rhythm, { i: at + 1, read: read[at].d, expected: target[at].d });
+    case 'rhythm': return fmt(t.reading.rhythm, { i: at + 1, read: beatsText(t, read[at].d), expected: beatsText(t, target[at].d) });
     case 'short': return fmt(t.reading.short, { n: read.length, total: target.length });
     default: return '';
   }

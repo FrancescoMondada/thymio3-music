@@ -6,6 +6,8 @@
 // show for the three of them: see strip.leds.
 
 export const fmt = (text, values = {}) => String(text).replace(/\{(\w+)\}/g, (m, k) => (values[k] != null ? values[k] : m));
+// a length in beats, with the singular for one beat
+export const beatsText = (t, n) => fmt(n === 1 ? t.score.beat : t.score.beats, { n });
 
 const fr = {
   lang: 'Français',
@@ -24,7 +26,7 @@ const fr = {
     title: 'La partition', hint: 'Touche une couleur pour ajouter sa note. Touche une note de la portée pour la changer.',
     empty: 'La partition est vide : touche Do, Ré, Mi… ou choisis un exemple.',
     staff: 'La portée', add: 'Ajouter une note', addNote: 'Ajouter {note} ({colour})', addRest: 'Ajouter un silence',
-    length: 'Durée', beats: '{n} temps', event: 'Place {i} : {what}, {n} temps',
+    length: 'Durée', beat: '{n} temps', beats: '{n} temps', event: 'Place {i} : {what}, {beats}',
     chosen: 'Place {i} choisie', higher: 'Plus haut', lower: 'Plus bas', earlier: 'Déplacer vers la gauche', later: 'Déplacer vers la droite', remove: 'Enlever', done: 'OK',
     undo: 'Annuler', clear: 'Tout effacer', listen: 'Écouter', stopListen: 'Arrêter', examples: 'Exemples…',
     full: 'La partition est pleine : {n} notes et silences au plus.',
@@ -60,7 +62,7 @@ const fr = {
     copy: 'Copier dans ma partition', free: 'Pas de partition à comparer : le robot écrit ce qu’il lit.',
     sofar: 'Juste jusqu’ici : {n} sur {total}.', done: 'Bravo ! Le robot a joué toute ta partition.',
     wrong: 'À la place {i}, le robot a lu {read} au lieu de {expected}.', extra: 'Le robot a lu une note de trop, à la place {i}.',
-    rhythm: 'À la place {i}, la note est juste mais pas sa durée : {read} au lieu de {expected} temps.', short: 'La lecture s’est arrêtée après {n} sur {total}.',
+    rhythm: 'À la place {i}, la note est juste mais pas sa durée : {read} au lieu de {expected}.', short: 'La lecture s’est arrêtée après {n} sur {total}.',
     markOk: 'juste', markWrong: 'faux', markRhythm: 'durée différente', markExtra: 'en trop',
     byHand: 'À la main, seules les notes comptent, pas leur durée.',
   },
@@ -146,7 +148,7 @@ const en = {
     title: 'The score', hint: 'Touch a colour to add its note. Touch a note on the staff to change it.',
     empty: 'The score is empty: touch C, D, E… or choose an example.',
     staff: 'The staff', add: 'Add a note', addNote: 'Add {note} ({colour})', addRest: 'Add a rest',
-    length: 'Length', beats: '{n} beats', event: 'Place {i}: {what}, {n} beats',
+    length: 'Length', beat: '{n} beat', beats: '{n} beats', event: 'Place {i}: {what}, {beats}',
     chosen: 'Place {i} chosen', higher: 'Higher', lower: 'Lower', earlier: 'Move left', later: 'Move right', remove: 'Remove', done: 'OK',
     undo: 'Undo', clear: 'Clear all', listen: 'Listen', stopListen: 'Stop', examples: 'Examples…',
     full: 'The score is full: {n} notes and rests at most.',
@@ -182,7 +184,7 @@ const en = {
     copy: 'Copy into my score', free: 'No score to compare with: the robot writes what it reads.',
     sofar: 'Right so far: {n} of {total}.', done: 'Well done! The robot played your whole score.',
     wrong: 'At place {i}, the robot read {read} instead of {expected}.', extra: 'The robot read one note too many, at place {i}.',
-    rhythm: 'At place {i} the note is right but not its length: {read} instead of {expected} beats.', short: 'The reading stopped after {n} of {total}.',
+    rhythm: 'At place {i} the note is right but not its length: {read} instead of {expected}.', short: 'The reading stopped after {n} of {total}.',
     markOk: 'right', markWrong: 'wrong', markRhythm: 'different length', markExtra: 'extra',
     byHand: 'By hand only the notes count, not their length.',
   },
@@ -268,7 +270,7 @@ const it = {
     title: 'Lo spartito', hint: 'Tocca un colore per aggiungere la sua nota. Tocca una nota sul pentagramma per cambiarla.',
     empty: 'Lo spartito è vuoto: tocca Do, Re, Mi… o scegli un esempio.',
     staff: 'Il pentagramma', add: 'Aggiungi una nota', addNote: 'Aggiungi {note} ({colour})', addRest: 'Aggiungi una pausa',
-    length: 'Durata', beats: '{n} tempi', event: 'Posto {i}: {what}, {n} tempi',
+    length: 'Durata', beat: '{n} tempo', beats: '{n} tempi', event: 'Posto {i}: {what}, {beats}',
     chosen: 'Posto {i} scelto', higher: 'Più acuta', lower: 'Più grave', earlier: 'Sposta a sinistra', later: 'Sposta a destra', remove: 'Togli', done: 'OK',
     undo: 'Annulla', clear: 'Cancella tutto', listen: 'Ascolta', stopListen: 'Ferma', examples: 'Esempi…',
     full: 'Lo spartito è pieno: al massimo {n} note e pause.',
@@ -304,7 +306,7 @@ const it = {
     copy: 'Copia nel mio spartito', free: 'Nessuno spartito da confrontare: il robot scrive quello che legge.',
     sofar: 'Giusto fin qui: {n} su {total}.', done: 'Bravo! Il robot ha suonato tutto il tuo spartito.',
     wrong: 'Al posto {i} il robot ha letto {read} invece di {expected}.', extra: 'Il robot ha letto una nota di troppo, al posto {i}.',
-    rhythm: 'Al posto {i} la nota è giusta ma non la durata: {read} invece di {expected} tempi.', short: 'La lettura si è fermata dopo {n} su {total}.',
+    rhythm: 'Al posto {i} la nota è giusta ma non la durata: {read} invece di {expected}.', short: 'La lettura si è fermata dopo {n} su {total}.',
     markOk: 'giusto', markWrong: 'sbagliato', markRhythm: 'durata diversa', markExtra: 'in più',
     byHand: 'A mano contano solo le note, non la loro durata.',
   },
@@ -390,7 +392,7 @@ const de = {
     title: 'Die Noten', hint: 'Tippe eine Farbe an, um ihre Note anzufügen. Tippe eine Note im Liniensystem an, um sie zu ändern.',
     empty: 'Noch keine Noten: tippe C, D, E… an oder wähle ein Beispiel.',
     staff: 'Das Liniensystem', add: 'Note anfügen', addNote: '{note} anfügen ({colour})', addRest: 'Pause anfügen',
-    length: 'Dauer', beats: '{n} Schläge', event: 'Stelle {i}: {what}, {n} Schläge',
+    length: 'Dauer', beat: '{n} Schlag', beats: '{n} Schläge', event: 'Stelle {i}: {what}, {beats}',
     chosen: 'Stelle {i} gewählt', higher: 'Höher', lower: 'Tiefer', earlier: 'Nach links', later: 'Nach rechts', remove: 'Entfernen', done: 'OK',
     undo: 'Rückgängig', clear: 'Alles löschen', listen: 'Anhören', stopListen: 'Halt', examples: 'Beispiele…',
     full: 'Die Noten sind voll: höchstens {n} Noten und Pausen.',
@@ -426,7 +428,7 @@ const de = {
     copy: 'In meine Noten kopieren', free: 'Keine Noten zum Vergleichen: der Roboter schreibt, was er liest.',
     sofar: 'Bis hier richtig: {n} von {total}.', done: 'Bravo! Der Roboter hat alle deine Noten gespielt.',
     wrong: 'An Stelle {i} hat der Roboter {read} statt {expected} gelesen.', extra: 'Der Roboter hat an Stelle {i} eine Note zu viel gelesen.',
-    rhythm: 'An Stelle {i} stimmt die Note, aber nicht die Dauer: {read} statt {expected} Schläge.', short: 'Das Lesen endete nach {n} von {total}.',
+    rhythm: 'An Stelle {i} stimmt die Note, aber nicht die Dauer: {read} statt {expected}.', short: 'Das Lesen endete nach {n} von {total}.',
     markOk: 'richtig', markWrong: 'falsch', markRhythm: 'andere Dauer', markExtra: 'zu viel',
     byHand: 'Von Hand zählen nur die Noten, nicht ihre Dauer.',
   },

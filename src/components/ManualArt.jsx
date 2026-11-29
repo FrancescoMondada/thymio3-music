@@ -117,13 +117,13 @@ export function ColoursArt({ labels, notes, colours }) {
         <g key={note.n} transform={`translate(${4 + i * 52.5} 4)`}>
           <rect width="49" height="112" rx="9" fill="#fffefb" stroke="#c9c7bd" strokeWidth="1.6" />
           {/* a little staff with the note */}
-          <g className="m-staff" transform="translate(24.500 -2) scale(0.9)">
+          <g className="m-staff" transform="translate(24.500 -6) scale(0.9)">
             {[0, 1, 2, 3, 4].map((j) => <path key={j} d={`M-25 ${22 + j * 11} H25`} stroke="#8f8d86" strokeWidth="1" />)}
             <Note n={note.n} d={1} x={0} />
           </g>
-          <rect x="4" y="72" width="41" height="36" rx="6" fill={PRINT_CSS[note.colour]} />
-          <Word x={24.500} y={90} size={14} color={ON_COLOUR[note.colour]}>{notes[note.n]}</Word>
-          <Word x={24.500} y={102} size={colours[note.colour].length > 8 ? 6.8 : 8.5} color={ON_COLOUR[note.colour]}>{colours[note.colour]}</Word>
+          <rect x="4" y="76" width="41" height="33" rx="6" fill={PRINT_CSS[note.colour]} />
+          <Word x={24.500} y={92.5} size={14} color={ON_COLOUR[note.colour]}>{notes[note.n]}</Word>
+          <Word x={24.500} y={104.5} size={colours[note.colour].length > 8 ? 6.8 : 8.5} color={ON_COLOUR[note.colour]}>{colours[note.colour]}</Word>
         </g>
       ))}
       {/* silence */}

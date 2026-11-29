@@ -1,7 +1,7 @@
 import React from 'react';
 import { PRINT_CSS, colourOfNote } from '../spec.js';
 import { useSize } from '../util.js';
-import { fmt } from '../i18n.js';
+import { fmt, beatsText } from '../i18n.js';
 
 // A score on staves (treble clef, four beats to a bar), as many lines as the width asks for. Each note head has the colour that plays it;
 // under the staff, a band shows the same colours (the strip, in small) and the names of the notes. With `marks`, a sign under each note
@@ -114,7 +114,7 @@ export default function Staff({ t, events, label, selected = -1, current = -1, m
               const again = e.n >= 0 && events[i + 1]?.n === e.n;
               const mark = marks?.[i];
               const what = nameOf(e.n);
-              const aria = `${fmt(t.score.event, { i: i + 1, what, n: e.d })}${mark ? `, ${t.reading[`mark${mark[0].toUpperCase()}${mark.slice(1)}`]}` : ''}`;
+              const aria = `${fmt(t.score.event, { i: i + 1, what, beats: beatsText(t, e.d) })}${mark ? `, ${t.reading[`mark${mark[0].toUpperCase()}${mark.slice(1)}`]}` : ''}`;
               return (
                 <g
                   key={i} className={`event${i === selected ? ' selected' : ''}${i === current ? ' current' : ''}${e.open ? ' open' : ''}${onSelect ? ' pickable' : ''}`}

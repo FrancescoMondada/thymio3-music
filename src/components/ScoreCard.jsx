@@ -3,7 +3,7 @@ import Staff, { Note } from './Staff.jsx';
 import { PlayIcon, StopIcon, UndoIcon, TrashIcon, ArrowUpIcon, ArrowDownIcon, ChevronIcon, CheckIcon, CloseIcon } from '../icons.jsx';
 import { NOTES, REST, BEATS, SCORE_MAX, PRINT_CSS, ON_COLOUR } from '../spec.js';
 import { EXAMPLES } from '../score.js';
-import { fmt } from '../i18n.js';
+import { fmt, beatsText } from '../i18n.js';
 
 // A little picture of a note of a length, for the buttons that choose it
 const LengthIcon = ({ d }) => (
@@ -58,7 +58,7 @@ export default function ScoreCard({ t, score, selected, beats, current, canUndo,
           <span className="extra-label" id="length-label">{t.score.length}</span>
           <div className="seg lengths" role="group" aria-labelledby="length-label">
             {BEATS.map((d) => (
-              <button key={d} type="button" className={beats === d ? 'on' : ''} aria-pressed={beats === d} onClick={() => onBeats(d)} aria-label={fmt(t.score.beats, { n: d })} title={fmt(t.score.beats, { n: d })} data-beats={d}>
+              <button key={d} type="button" className={beats === d ? 'on' : ''} aria-pressed={beats === d} onClick={() => onBeats(d)} aria-label={beatsText(t, d)} title={beatsText(t, d)} data-beats={d}>
                 <LengthIcon d={d} /><small>{d}</small>
               </button>
             ))}
