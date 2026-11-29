@@ -1,16 +1,19 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import ScoreCard from './components/ScoreCard.jsx';
+import Paper from './components/Paper.jsx';
 import Track from './components/Track.jsx';
+import Bubble from './components/Bubble.jsx';
+import Dock from './components/Dock.jsx';
+import Panel from './components/Panel.jsx';
+import Songs from './components/Songs.jsx';
 import Prepare from './components/Prepare.jsx';
-import { ReadBar, RobotSettings } from './components/RobotCard.jsx';
-import Reading from './components/Reading.jsx';
+import RobotPanel from './components/RobotPanel.jsx';
 import LinkInfo from './components/LinkInfo.jsx';
 import QrShow from './components/QrShow.jsx';
 import QrScan from './components/QrScan.jsx';
 import Settings from './components/Settings.jsx';
 import Help from './components/Help.jsx';
 import Manual from './components/Manual.jsx';
-import { BluetoothIcon, HelpIcon, QrIcon, ScanIcon, TargetIcon, WarnIcon } from './icons.jsx';
+import { BluetoothIcon, HelpIcon, MusicIcon, QrIcon, RobotIcon, ScanIcon, ScissorsIcon, WarnIcon } from './icons.jsx';
 import { I18N, detectLang } from './i18n.js';
 import { Telemetry } from './store.js';
 import { SimBackend } from './sim/sim-backend.js';
@@ -40,6 +43,9 @@ export default function App() {
   const [sound, setSound] = useState(() => load('music.sound', '1') === '1');
   const [settings, setSettings] = useState(false);
   const [manual, setManual] = useState(false);                      // the manual of the robot on its own, over the page, for the class
+  const [panel, setPanel] = useState(null);                         // what is kept behind a button: 'songs' | 'prepare' | 'robot'
+  const closePanel = useCallback(() => setPanel(null), []);
+  const [lengths, setLengths] = useState(() => load('music.lengths', '0') === '1');   // the lengths of the stripes under the score
   const [help, setHelp] = useState(() => load('music.help', '') !== '1');
   const [log, setLog] = useState([]);
   const [testing, setTesting] = useState(false);
@@ -95,6 +101,7 @@ export default function App() {
   }, [theme]);
   useEffect(() => { document.documentElement.lang = lang; save('music.lang', lang); document.title = t.app.title; }, [lang, t.app.title]);
   useEffect(() => { save('music.name', name); }, [name]);
+  useEffect(() => { save('music.lengths', lengths ? '1' : '0'); }, [lengths]);
   useEffect(() => { save('music.sound', sound ? '1' : '0'); if (!sound) silence(); }, [sound]);
   useEffect(() => { save('music.unit', String(snap.unit)); }, [snap.unit]);
   useEffect(() => { save('music.speed', String(snap.speed)); }, [snap.speed]);
@@ -282,7 +289,7 @@ export default function App() {
   const live = source === 'robot';
   const online = snap.running && (!live || snap.link.status === 'connected');
   const keyState = useRef({});
-  keyState.current = { snap, online, add, edit, listen, read, stop, settings, covered: manual || help || !!qr };
+  keyState.current = { snap, online, add, edit, listen, read, stop, settings, covered: manual || help || !!qr || !!panel };
   useEffect(() => {
     const on = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -308,7 +315,7 @@ export default function App() {
       else if (e.key === 'Escape' && k.snap.selected >= 0) k.edit((s) => s.select(-1));
       else if (e.key === ' ' && tag !== 'BUTTON' && !e.target?.closest?.('[role="button"]') && k.online) {
         e.preventDefault();
-        if (k.snap.state !== 'idle') k.stop(); else k.read('drive');
+        if (k.snap.state !== 'idle') k.stop(); else if (sourceRef.current === 'robot' || k.snap.score.length) k.read('drive');
       }
     };
     window.addEventListener('keydown', on);
@@ -335,6 +342,8 @@ export default function App() {
   // the page scrolls after the music, but not under the finger of someone who moves the virtual robot by hand
   const follow = listening || snap.state === 'drive' || (live && snap.state === 'hand');
 
+  const tools = [['songs', MusicIcon, t.tools.songs], ['prepare', ScissorsIcon, t.tools.prepare], ['robot', RobotIcon, t.tools.robot]];
+
   return (
     <div className="app">
       <div className="topbar">
@@ -343,11 +352,13 @@ export default function App() {
             <button type="button" className="app-icon" onClick={() => setSettings(true)} aria-label={t.head.diag} title={`${t.head.diag} (D)`} aria-haspopup="dialog">
               <img src="icon.svg" alt="" width="32" height="32" />
             </button>
-            <div>
-              <h1>{t.app.title}</h1>
-              <p>{t.app.subtitle}</p>
-            </div>
+            <h1>{t.app.title}</h1>
           </div>
+          <nav className="tools" aria-label={t.tools.title}>
+            {tools.map(([id, Icon, label]) => (
+              <button key={id} type="button" className="tool" onClick={() => setPanel(id)} aria-haspopup="dialog" data-panel={id}><Icon size={22} /><span>{label}</span></button>
+            ))}
+          </nav>
           <div className="top-mid">
             <div className="seg source" role="group" aria-label={t.head.source}>
               <button type="button" className={!live ? 'on' : ''} aria-pressed={!live} onClick={() => live && disconnect()}>{t.head.virtual}</button>
@@ -357,7 +368,7 @@ export default function App() {
           </div>
           <div className="top-end">
             {live && link.status === 'connected' && <button type="button" className="btn small" onClick={disconnect}>{t.head.disconnect}</button>}
-            {!live && bluetooth && <button type="button" className="btn small hide-narrow" onClick={connect}><BluetoothIcon size={16} />{t.head.connect}</button>}
+            {!live && bluetooth && <button type="button" className="btn small hide-medium" onClick={connect}><BluetoothIcon size={16} />{t.head.connect}</button>}
             <button type="button" className="icon-btn bar-btn" onClick={showQr} aria-label={t.qr.show} title={t.qr.show}><QrIcon /></button>
             <button type="button" className="icon-btn bar-btn scan" onClick={scanQr} disabled={!online || snap.state !== 'idle'} aria-label={t.qr.scan} title={t.qr.scan}><ScanIcon /></button>
             <button type="button" className="icon-btn bar-btn" onClick={() => setHelp(true)} aria-label={t.head.help} title={t.head.help}><HelpIcon /></button>
@@ -378,48 +389,59 @@ export default function App() {
       )}
 
       <main className="stage">
-        <ScoreCard
-          t={t} score={snap.score} selected={snap.selected} beats={snap.beats} canUndo={snap.history.length > 0} listening={listening}
-          onAdd={add} onSelect={(i) => edit((s) => s.select(i))} onBeats={(d) => edit((s) => s.setBeats(d))} onShift={(d) => edit((s) => s.shiftPitch(d))}
-          onMove={(d) => edit((s) => s.moveNote(d))} onRemove={() => edit((s) => s.removeNote())} onUndo={() => edit((s) => s.undo())}
-          onClear={() => edit((s) => s.clearScore())} onListen={listen} onExample={example}
-          bar={(
-            <>
-              <ReadBar
-                t={t} snap={snap} online={online} live={live} sending={sending} check={check} onDrive={() => read('drive')} onHand={() => read('hand')} onStop={stop}
-                simSpeed={simSpeed} onSimSpeed={setSimSpeed} sound={sound} onSound={(v) => { setSound(v); if (v) wakeSound(); }}
-              />
-              <Reading t={t} result={result} read={heardRead} mode={snap.reading.mode} active={active} onCopy={() => edit((s) => s.copyReading())} />
-            </>
+        <Paper
+          label={t.score.title}
+          over={(
+            <Bubble
+              t={t} score={snap.score} selected={snap.selected} check={check} onSpeed={() => setPanel('robot')}
+              onShift={(d) => edit((s) => s.shiftPitch(d))} onMove={(d) => edit((s) => s.moveNote(d))} onRemove={() => edit((s) => s.removeNote())}
+              onDone={() => edit((s) => s.select(-1))} onCopy={() => edit((s) => s.copyReading())}
+              online={online} sending={sending} state={snap.state} edge={snap.edge} live={live} result={result} read={heardRead} mode={snap.reading.mode} active={active}
+            />
           )}
-          under={(
+        >
+          {(height) => (
             <>
-              {!shownEvents.length && <p className="empty muted">{t.score.empty}</p>}
-              {live ? <p className="muted small">{t.real.floor}</p> : snap.score.length > 0 && (
-                <div className="floor-tools">
-                  <button type="button" className="btn small" onClick={() => place(startX())}><TargetIcon size={15} />{t.floor.home}</button>
-                  <p className="muted small">{t.floor.hint}</p>
+              <Track
+                t={t} lang={lang} height={height} lengths={lengths} events={shownEvents} stripes={ghost ? stripesFromScore(heardRead, snap.unit) : stripes} unit={snap.unit} ghost={ghost}
+                selected={ghost ? -1 : snap.selected} current={current} marks={marks} onSelect={ghost ? null : (i) => edit((s) => s.select(i))}
+                robot={live ? null : { x: snap.x, state: snap.state, shown: snap.shown, seen: floorColourAt(stripes, snap.x), edge: snap.edge, onPlace: place }}
+                follow={follow}
+              />
+              {!shownEvents.length && (
+                <div className="welcome">
+                  <p>{t.score.empty}</p>
+                  <button type="button" className="btn big" onClick={() => setPanel('songs')}><MusicIcon size={22} />{t.tools.songs}</button>
                 </div>
               )}
             </>
           )}
-        >
-          <Track
-            t={t} lang={lang} events={shownEvents} stripes={ghost ? stripesFromScore(heardRead, snap.unit) : stripes} unit={snap.unit} ghost={ghost}
-            selected={ghost ? -1 : snap.selected} current={current} marks={marks} onSelect={ghost ? null : (i) => edit((s) => s.select(i))}
-            robot={live ? null : { x: snap.x, state: snap.state, shown: snap.shown, seen: floorColourAt(stripes, snap.x), edge: snap.edge, onPlace: place }}
-            follow={follow}
-          />
-        </ScoreCard>
-
-        <div className="below">
-          <section className="card robot-card" aria-label={t.robot.title}>
-            <h2>{t.robot.title}</h2>
-            <RobotSettings t={t} snap={snap} online={online} tempo={tempo(snap.unit, snap.speed, k)} onInstrument={setInstrument} onSpeed={setSpeed} />
-          </section>
-          <Prepare t={t} lang={lang} stripes={stripes} unit={snap.unit} onUnit={(mm) => edit((s) => s.setUnit(mm))} />
-        </div>
+        </Paper>
+        <Dock
+          t={t} count={snap.score.length} beats={snap.beats} busy={snap.state !== 'idle'} online={online} sending={sending} virtual={!live} listening={listening} canUndo={snap.history.length > 0}
+          onAdd={add} onBeats={(d) => edit((s) => s.setBeats(d))} onListen={listen} onDrive={() => read('drive')} onHand={() => read('hand')} onStop={stop}
+          onHome={() => place(startX())} onUndo={() => edit((s) => s.undo())} onErase={() => edit((s) => s.removeNote())}
+        />
       </main>
+
+      {panel === 'songs' && (
+        <Panel t={t} title={t.tools.songs} onClose={closePanel}>
+          <Songs t={t} hasScore={snap.score.length > 0} onSong={(id) => { example(id); closePanel(); }} onClear={() => { edit((s) => s.clearScore()); closePanel(); }} />
+        </Panel>
+      )}
+      {panel === 'prepare' && (
+        <Panel t={t} title={t.strip.title} onClose={closePanel}>
+          <Prepare t={t} lang={lang} stripes={stripes} unit={snap.unit} lengths={lengths} onUnit={(mm) => edit((s) => s.setUnit(mm))} onLengths={setLengths} />
+        </Panel>
+      )}
+      {panel === 'robot' && (
+        <Panel t={t} title={t.robot.title} onClose={closePanel}>
+          <RobotPanel
+            t={t} snap={snap} online={online} live={live} tempo={tempo(snap.unit, snap.speed, k)} check={check} simSpeed={simSpeed} onSimSpeed={setSimSpeed}
+            sound={sound} onSound={(v) => { setSound(v); if (v) wakeSound(); }} onInstrument={setInstrument} onSpeed={setSpeed}
+          />
+        </Panel>
+      )}
 
       {qr && qr.show !== undefined && <QrShow text={qr.show} t={t} label={qr.link ? { web: t.qr.link, ios: t.qr.linkIos }[qr.link] : t.qr.show} caption={qr.caption} onClose={() => setQr(null)} />}
       {qr && qr.scan && <QrScan t={t} onText={applyScanned} onClose={() => setQr(null)} />}

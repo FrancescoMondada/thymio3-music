@@ -86,3 +86,6 @@ export const DiceIcon = (p) => (
     <circle cx="22" cy="42" r="3.6" fill="currentColor" stroke="none" /><circle cx="42" cy="42" r="3.6" fill="currentColor" stroke="none" />
   </I>
 );
+export const MusicIcon = (p) => <I {...p}><path d="M9 18V5.5L20 3v12.5M9 9.5L20 7" /><ellipse cx="6.5" cy="18" rx="2.7" ry="2.3" fill="currentColor" /><ellipse cx="17.5" cy="15.5" rx="2.7" ry="2.3" fill="currentColor" /></I>;
+export const ScissorsIcon = (p) => <I {...p}><circle cx="6" cy="6.5" r="2.7" /><circle cx="6" cy="17.5" r="2.7" /><path d="M8.3 8.1L20 17M8.3 15.9L20 7" /></I>;
+export const BackspaceIcon = (p) => <I {...p}><path d="M9 5h11a1 1 0 011 1v12a1 1 0 01-1 1H9l-6.5-7z" /><path d="M11.5 9.5l5 5M16.5 9.5l-5 5" /></I>;

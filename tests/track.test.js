@@ -2,7 +2,7 @@
 // dragged goes where it is drawn.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { layoutTrack, stripPieces, rowOfMm, xOfMm, robotSpot, mmAtPoint, readingMarks, ROW_H, STRIP_Y, LEFT } from '../src/track.js';
+import { layoutTrack, zoomFor, stripPieces, rowOfMm, xOfMm, robotSpot, mmAtPoint, readingMarks, ROW_H, STRIP_Y, LEFT, MIN_WIDTH, ZOOM_MOST } from '../src/track.js';
 import { EXAMPLES, parseScore, stripesFromScore, stripLength, compare, startX } from '../src/score.js';
 import { REST, SCORE_MAX, TAIL_MM, STOP_BAR_MM, UNIT_MIN, UNIT_MAX } from '../src/spec.js';
 
@@ -90,3 +90,17 @@ test('what was read is set under the note it is compared with, even when rests w
   assert.deepEqual([at[1].mark, at[2].mark, at[4].mark, at[4].n, at[5].mark], ['ok', 'ok', 'wrong', 3, 'ok']);
   assert.deepEqual(extra.map((e) => [e.mark, e.n]), [['extra', 5]]);
 });
+
+test('the music is written large on every screen, never wider than it, and a whole line is seen on a low one', () => {
+  // [the room of the score: width, height] of a computer, a large screen, a tablet both ways, a phone both ways
+  const screens = [[1230, 420], [1560, 640], [1120, 400], [740, 640], [330, 380], [800, 170]];
+  for (const [width, height] of screens) {
+    const zoom = zoomFor(width, height);
+    assert.ok(zoom >= 1 && zoom <= ZOOM_MOST, `${width}x${height}: ${zoom}`);
+    assert.ok(MIN_WIDTH * zoom <= width + 1e-6, `${width}x${height}: ${zoom}`);
+    assert.ok(ROW_H * zoom <= height + 1, `a whole line in ${width}x${height}: ${zoom}`);
+  }
+  assert.ok(zoomFor(1230, 420) > 1.7, 'on a computer, much larger than the drawing');
+  assert.ok(zoomFor(740, 700) > 1.7, 'on a tablet held upright too');
+});
+

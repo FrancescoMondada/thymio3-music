@@ -5,22 +5,26 @@ import { shoppingList, stripLength } from '../score.js';
 import { cm } from '../util.js';
 import { fmt } from '../i18n.js';
 
-// What to get ready before laying the strip of the picture on the floor: the length of a beat, and how many stripes of each colour and
-// length there are to cut.
-export default function Prepare({ t, lang, stripes, unit, onUnit }) {
+// What to get ready before laying the strip of the score on the floor: the length of a beat, how many stripes of each colour and length
+// there are to cut, and whether their lengths are written under the score.
+export default function Prepare({ t, lang, stripes, unit, lengths, onUnit, onLengths }) {
   return (
-    <section className="card prepare-card" aria-label={t.strip.title}>
-      <header className="card-head">
-        <h2>{t.strip.title}</h2>
-        <div className="extra-group">
-          <span className="extra-label" id="unit-label">{t.strip.unit}</span>
-          <div className="stepper" role="group" aria-labelledby="unit-label">
-            <button type="button" className="icon-btn bordered" onClick={() => onUnit(unit - UNIT_STEP)} disabled={unit <= UNIT_MIN} aria-label={t.strip.shorter} title={t.strip.shorter}><MinusIcon size={16} /></button>
-            <output className="value">{fmt(t.strip.cm, { cm: cm(unit, lang) })}</output>
-            <button type="button" className="icon-btn bordered" onClick={() => onUnit(unit + UNIT_STEP)} disabled={unit >= UNIT_MAX} aria-label={t.strip.longer} title={t.strip.longer}><PlusIcon size={16} /></button>
-          </div>
+    <div className="prepare">
+      <div className="row">
+        <span className="row-label" id="unit-label">{t.strip.unit}</span>
+        <div className="stepper" role="group" aria-labelledby="unit-label">
+          <button type="button" className="icon-btn bordered" onClick={() => onUnit(unit - UNIT_STEP)} disabled={unit <= UNIT_MIN} aria-label={t.strip.shorter} title={t.strip.shorter}><MinusIcon size={16} /></button>
+          <output className="value">{fmt(t.strip.cm, { cm: cm(unit, lang) })}</output>
+          <button type="button" className="icon-btn bordered" onClick={() => onUnit(unit + UNIT_STEP)} disabled={unit >= UNIT_MAX} aria-label={t.strip.longer} title={t.strip.longer}><PlusIcon size={16} /></button>
         </div>
-      </header>
+      </div>
+      <div className="row">
+        <span className="row-label" id="lengths-label">{t.strip.lengths}</span>
+        <div className="seg" role="group" aria-labelledby="lengths-label">
+          <button type="button" className={lengths ? 'on' : ''} aria-pressed={lengths} onClick={() => onLengths(true)}>{t.qr.yes}</button>
+          <button type="button" className={!lengths ? 'on' : ''} aria-pressed={!lengths} onClick={() => onLengths(false)}>{t.qr.no}</button>
+        </div>
+      </div>
 
       {stripes.length === 0 ? <p className="muted empty">{t.strip.empty}</p> : (
         <>
@@ -35,6 +39,6 @@ export default function Prepare({ t, lang, stripes, unit, onUnit }) {
       <p className="muted small">{t.strip.hint}</p>
       <p className="muted small">{t.strip.leds}</p>
       <p className="muted small">{t.strip.paper}</p>
-    </section>
+    </div>
   );
 }

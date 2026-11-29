@@ -3,13 +3,18 @@
 // the distance on the floor: a note is exactly above its stripe. Pure functions, no import of the browser: Node can test them.
 import { LEAD_MM, TAIL_MM, STOP_BAR_MM } from './spec.js';
 
-// ---- the heights of a line, px --------------------------------------------------------------------------------
-export const STRIP_Y = 94;                   // the top of the strip (the staff and its Do, on a short line under it, are above)
-export const STRIP_H = 58;
-export const MARK_Y = STRIP_Y + STRIP_H + 19;       // the middle of what was read
-export const ROW_H = MARK_Y + 29;
+// All sizes are those of the drawing, which is then enlarged to the screen (zoomFor, below): the music is written large.
+// ---- the heights of a line ------------------------------------------------------------------------------------
+export const STRIP_Y = 90;                   // the top of the strip (the staff and its Do, on a short line under it, are above)
+export const STRIP_H = 40;
+export const MARK_Y = STRIP_Y + STRIP_H + 18;       // the middle of what was read
+export const ROW_H = MARK_Y + 20;
 
-// ---- the widths, px ---------------------------------------------------------------------------------------------
+// ---- how much the drawing is enlarged --------------------------------------------------------------------------
+export const ZOOM_MIN = 1.25;                // on a small screen
+export const ZOOM_MOST = 2.6;                // on a very large one
+
+// ---- the widths -------------------------------------------------------------------------------------------------
 export const LEFT = 62;                      // the clef, the time signature; on the floor, the white before the first colour
 export const LEAD_PPM = 0.6;                 // that white is drawn shorter than it is, so that the robot at the start fits in the picture
 export const RIGHT = 8;
@@ -49,7 +54,7 @@ export function layoutTrack(events, width, unit) {
   if (before && !last.items.length) {
     const beats = (before.mm1 - before.mm0 + TAIL_MM + STOP_BAR_MM) / unit;
     const narrower = (usable - 0.5) / beats;
-    if (narrower >= BEAT_SQUEEZED) {
+    if (narrower >= Math.max(BEAT_SQUEEZED, 0.8 * beatPx)) {        // (not much narrower: the notes stay large)
       const again = fill(events, w, unit, narrower);
       if (again.rows[again.rows.length - 1].items.length) return again;
     }
@@ -87,6 +92,17 @@ function fill(events, w, unit, beatPx) {
     rows[rows.length - 1].mm1 = mm + tail;
   }
   return { rows, items, beatPx, ppm, width: w, height: rows.length * ROW_H, end };
+}
+
+// How much a window of `width` x `height` px enlarges the drawing, so that the notes are large: in a wide window, about two bars across
+// and a line and a third down; in a tall one, a bar across and two lines down. It depends on the window only: the music does not change
+// size while it is written.
+export function zoomFor(width, height) {
+  const widest = width / MIN_WIDTH;                                       // beyond that a line would not fit
+  const least = Math.max(1, Math.min(ZOOM_MIN, height / ROW_H));          // (a very low window: a whole line still has to be seen)
+  const wide = Math.min(width / 560, height / (1.35 * ROW_H));
+  const tall = Math.min(width / 390, height / (2.2 * ROW_H));
+  return Math.min(widest, Math.max(least, Math.min(ZOOM_MOST, Math.max(wide, tall))));
 }
 
 // The line that shows the distance `mm`, and where it is on it.
