@@ -18,15 +18,10 @@ npm test
 
 ## Statut
 
-**Pas encore essayé sur un vrai Thymio 3** : robot virtuel, faux robot Bluetooth et tests seulement. À vérifier avec le matériel :
+**Essayé sur un vrai Thymio 3 (29.11.2026) : tout fonctionne.** Les tests automatiques (`npm test`) se font sans matériel, avec le
+robot virtuel et le faux robot Bluetooth.
 
-- les couleurs imprimées (surtout le vert foncé, qui peut être lu noir, et le violet, proche du même seuil) ;
-- les transitions entre deux couleurs voisines : une couleur parasite tenue 200 ms serait jouée ;
-- le petit blanc de séparation (1,2 à 1,5 cm) aux différentes vitesses ;
-- les durées lues, calculées d'après la calibration « 15 cm » du robot ;
-- la bande noire de fin (arrêt par les capteurs de sol, 27 mm devant le capteur de couleur) ;
-- les sons depuis MicroPython (`play_tone`, `play_onboard`), l'installation du module et la liaison, Bluefy sur iPad ;
-- le code QR avec une vraie caméra.
+Pas encore confirmés : Bluefy sur iPad et le code QR avec une vraie caméra.
 
 ## Le mode du firmware, tel qu'il est reproduit
 
