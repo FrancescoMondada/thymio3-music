@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Telemetry, HISTORY_MAX } from '../src/store.js';
-import { parseScore, scoreText, stripesText, startX } from '../src/score.js';
+import { parseScore, scoreText, startX } from '../src/score.js';
 import { SCORE_MAX, DEFAULT_SPEED, UNIT_DEFAULT, mmPerUnit } from '../src/spec.js';
 
 const make = (text = '', more = {}) => new Telemetry({ score: parseScore(text), ...more });
+const stripesText = (stripes) => stripes.map((s) => `${s.c}${s.mm}`).join('');
 
 test('a new page: an empty score, the default beat and speed', () => {
   const t = new Telemetry();
-  assert.deepEqual([t.s.score, t.s.unit, t.s.speed, t.s.instrument, t.s.floor, t.s.x], [[], UNIT_DEFAULT, DEFAULT_SPEED, 0, null, startX()]);
+  assert.deepEqual([t.s.score, t.s.unit, t.s.speed, t.s.instrument, t.s.x], [[], UNIT_DEFAULT, DEFAULT_SPEED, 0, startX()]);
   assert.deepEqual([new Telemetry({ unit: 'x', speed: 9999, instrument: -1, beats: 7 }).s].map((s) => [s.unit, s.speed, s.instrument, s.beats]), [[40, 500, 0, 1]]);
 });
 
@@ -70,19 +71,14 @@ test('undo brings back the scores, one by one, a limited number', () => {
   assert.equal(t.s.history.length, HISTORY_MAX);
 });
 
-test('the floor follows the score until the person moves a card, and can follow it again', () => {
+test('the strip on the floor follows the score and the length of a beat', () => {
   const t = make('cd');
   assert.equal(stripesText(t.stripes()), 'r40y40');
   assert.equal(t.stripes(), t.stripes(), 'the same score gives the same list');
-  t.setStripeColour(1, 'b');
   t.addNote(2);
-  assert.equal(stripesText(t.stripes()), 'r40b40');
-  t.resizeStripe(0, 5);
-  t.addStripe('p');
-  t.removeStripe(1);
-  assert.equal(stripesText(t.stripes()), 'r45p40');
-  t.setFloor(null);
   assert.equal(stripesText(t.stripes()), 'r40y40g40');
+  t.setUnit(50);
+  assert.equal(stripesText(t.stripes()), 'r50y50g50');
 });
 
 const n = (over) => ({ type: 'n', ms: 0, state: 'drive', instrument: 0, speed: 100, seen: 'r', shown: 'r', run: 1, seq: 1, onset: 0, dist: 0, edge: false, ...over });

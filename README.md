@@ -56,22 +56,25 @@ dit ce qu'il fait.
 
 ## Ce que fait la page
 
+- **Une seule grande image** (`src/components/Track.jsx`, `src/track.js`) : la portée, sous chaque note la **bande à poser au sol**, à sa
+  longueur, le robot virtuel qui roule dessus, et sous les bandes **ce que le robot lit**. De gauche à droite, c'est à la fois le temps de
+  la musique et la distance au sol ; une longue partition continue à la ligne. La fin (5 cm de blanc puis 4 cm de noir) est dessinée.
 - **La partition** : clé de sol, 4/4, Do à La et silence, durées de 1 à 4 temps, jusqu'à 64 notes et silences. Chaque tête de note a la
-  couleur qui la joue ; sous la portée, la même suite en bande de couleur. Ajouter, choisir, changer, déplacer, enlever, annuler,
-  « Écouter », trois exemples (Au clair de la lune, Ah ! vous dirai-je maman, Hymne à la joie).
-- **Les couleurs à poser au sol** : la suite des bandes avec leurs longueurs (un temps = 3 à 10 cm, 4 au départ), les petits blancs de
-  séparation (retirés de la note qui précède : le rythme est gardé), la fin (5 cm de blanc puis 4 cm de noir) et la liste à préparer.
-- **Le robot** : « Rouler et lire » ou « Lire à la main », instrument, vitesse (avec un avertissement quand les petites bandes passent en
-  moins de 0,3 s). Le robot virtuel roule sur un sol qui suit la partition ; on peut y changer les cartons (couleur, longueur, ajout,
-  retrait) et tirer le robot.
-- **Ce que le robot lit** : une portée écrite en direct, comparée place par place à la partition (juste, durée différente, faux, en
-  trop). « Copier dans ma partition » permet de lire une bande inconnue puis de la modifier.
+  couleur qui la joue. Ajouter, choisir, changer, déplacer, enlever, annuler, « Écouter », trois exemples (Au clair de la lune, Ah ! vous
+  dirai-je maman, Hymne à la joie). Sur un grand écran, les boutons des notes restent en bas de la fenêtre.
+- **Le robot** : « Rouler et lire » ou « Lire à la main ». Le robot virtuel se tire le long des couleurs ; son sol est toujours celui de
+  la partition. Avec un vrai robot, la place atteinte s'allume sur l'image.
+- **La comparaison** : sous chaque bande, un signe (juste, durée différente) ou, si ce n'est pas la bonne note, celle qui a été lue,
+  entourée de rouge. Avec une partition vide, un vrai robot écrit ce qu'il lit ; « Copier dans ma partition » permet ensuite de le
+  modifier.
+- **Réglages du robot** : instrument et vitesse (avec un avertissement quand les petites bandes passent en moins de 0,3 s).
+- **À préparer** : la longueur d'un temps (3 à 10 cm, 4 au départ), le nombre de bandes de chaque couleur et longueur, la longueur totale.
+  Les petits blancs de séparation sont retirés de la note qui précède : le rythme est gardé.
 - **Paramètres** (icône de l'application) : codes QR du lien vers l'application (générique, iOS · Bluefy), manuel illustré du mode seul
   pour les élèves, langue (fr, it, de, en), thème, sons, pseudo, journal de la liaison, test, programme du robot.
-- **Code QR de la configuration** (boutons blanc et bleu) : `T3M1;l=fr;p=0;s=cccde2d2ceddc4;u=40;v=100;i=0` (et `f=` pour un sol
-  changé à la main). Voir `src/share.js`.
-- La partition et le sol ne restent que dans l'onglet ; la langue, le thème, la longueur d'un temps, la vitesse, l'instrument et les
-  réglages restent d'une visite à l'autre.
+- **Code QR de la configuration** (boutons blanc et bleu) : `T3M1;l=fr;p=0;s=cccde2d2ceddc4;u=40;v=100;i=0`. Voir `src/share.js`.
+- La partition ne reste que dans l'onglet ; la langue, le thème, la longueur d'un temps, la vitesse, l'instrument et les réglages restent
+  d'une visite à l'autre.
 
 ## Fichiers
 
@@ -80,6 +83,7 @@ dit ce qu'il fait.
 | `src/py/musician_mode.py` | le mode, sur le robot |
 | `src/sim/` | son jumeau JavaScript et le robot virtuel (comparés par `tests/golden-music.json`) |
 | `src/score.js` | partition ↔ bandes au sol, lecture, comparaison |
+| `src/track.js` | où se placent les notes, les bandes et le robot dans l'image |
 | `src/protocol.js`, `src/robot/` | la liaison (lignes `@@…`, messages par les LED) |
 | `src/components/` | l'interface et le manuel |
 

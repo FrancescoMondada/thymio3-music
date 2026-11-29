@@ -1,7 +1,5 @@
 import React from 'react';
-import Staff from './Staff.jsx';
 import { CopyIcon } from '../icons.jsx';
-import { compare } from '../score.js';
 import { fmt, beatsText } from '../i18n.js';
 
 // The sentence that says how what was read compares with the wanted score
@@ -21,19 +19,14 @@ export function verdict(t, result, read) {
   }
 }
 
-// What the robot reads, written on a staff as it comes, compared with the score; it can become the score.
-export default function Reading({ t, score, read, mode, active, onCopy }) {
-  const result = compare(score, read, { mode, active });
-  const marks = result.target.length ? result.marks : null;
+// In words, how what the robot reads compares with the score (the signs are in the picture, under the stripes); what was read can become
+// the score. Nothing appears here when the first note is read: the picture below must not move under the finger that drags the robot.
+export default function Reading({ t, result, read, mode, active, onCopy }) {
   return (
     <div className="reading">
-      <div className="reading-head">
-        <h3>{t.reading.title}</h3>
-        <button type="button" className="btn small" onClick={onCopy} disabled={!read.length || active}><CopyIcon size={15} />{t.reading.copy}</button>
-      </div>
-      {read.length > 0 && <Staff t={t} events={read} label={t.reading.title} marks={marks} current={active ? read.length - 1 : -1} ghost />}
       <p className={`verdict ${result.status}`} role="status" aria-live="polite" data-status={result.status}>{verdict(t, result, read)}</p>
-      {mode === 'hand' && read.length > 0 && <p className="muted small">{t.reading.byHand}</p>}
+      {(read.length > 0 || (mode === 'hand' && active)) && <button type="button" className="btn small" onClick={onCopy} disabled={active || !read.length}><CopyIcon size={15} />{t.reading.copy}</button>}
+      {mode === 'hand' && <p className="muted small">{t.reading.byHand}</p>}
     </div>
   );
 }

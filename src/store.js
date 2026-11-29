@@ -1,11 +1,11 @@
-// What the page holds: the score being written, the strip of colours on the virtual floor, what the robot reads, and what it says of
+// What the page holds: the score being written (and so the strip of colours on the virtual floor), what the robot reads, and what it says of
 // itself, built from the events of a backend (robot or virtual). Plain JavaScript with no React: React reads it with
 // useSyncExternalStore (see App.jsx) and Node can test it.
 import {
-  REST, BEATS, SCORE_MAX, STRIPES_MAX, NOTES, STRIPE_MIN_MM, STRIPE_MAX_MM, DEFAULT_SPEED, UNIT_DEFAULT, FACTORY_15CM_TICKS, mmPerUnit,
+  REST, BEATS, SCORE_MAX, NOTES, DEFAULT_SPEED, UNIT_DEFAULT, FACTORY_15CM_TICKS, mmPerUnit,
   clampSpeed, clampInstrument, clampUnit, noteOfColour,
 } from './spec.js';
-import { cleanScore, cleanStripes, stripesFromScore, readScore, startX } from './score.js';
+import { cleanScore, stripesFromScore, readScore, startX } from './score.js';
 
 const HOLD_MS = 1500;                  // a choice the person has just made is not taken back by the robot's older word
 export const HISTORY_MAX = 40;
@@ -29,7 +29,6 @@ function fresh() {
     beats: 1,                             // the length a new note gets
     history: [],                          // earlier scores, for "undo"
     unit: UNIT_DEFAULT,                   // the length of a beat on the floor, mm
-    floor: null,                          // the strip of the virtual floor when the person changed it (null: it is the score's)
     x: startX(),                          // where the virtual robot's colour sensor is on the strip, mm
     cal: { fw: FACTORY_15CM_TICKS, bw: FACTORY_15CM_TICKS, known: false },
     t: 0,
@@ -40,9 +39,9 @@ function fresh() {
 }
 
 export class Telemetry {
-  constructor({ score = [], floor = null, unit = UNIT_DEFAULT, speed = DEFAULT_SPEED, instrument = 0, beats = 1 } = {}) {
+  constructor({ score = [], unit = UNIT_DEFAULT, speed = DEFAULT_SPEED, instrument = 0, beats = 1 } = {}) {
     this.s = {
-      ...fresh(), score: cleanScore(score), floor: floor ? cleanStripes(floor) : null, unit: clampUnit(unit), speed: clampSpeed(speed),
+      ...fresh(), score: cleanScore(score), unit: clampUnit(unit), speed: clampSpeed(speed),
       instrument: clampInstrument(instrument), beats: BEATS.includes(beats) ? beats : 1,
     };
     this.hold = { speed: 0, instrument: 0 };
@@ -56,8 +55,8 @@ export class Telemetry {
 
   // Forget everything the robot said (a new run: the other robot), keep what the person made and chose.
   clear() {
-    const { link, score, floor, unit, speed, instrument, beats, history, selected } = this.s;
-    this.s = { ...fresh(), link, score, floor, unit, speed, instrument, beats, history, selected };
+    const { link, score, unit, speed, instrument, beats, history, selected } = this.s;
+    this.s = { ...fresh(), link, score, unit, speed, instrument, beats, history, selected };
     this.hold = { speed: 0, instrument: 0 };
     this.publish();
   }
@@ -65,9 +64,8 @@ export class Telemetry {
   setLink(link) { this.s.link = { ...this.s.link, ...link }; this.publish(); }
 
   // ---- the strip -------------------------------------------------------------------------------
-  // The strip on the floor: the one the person made, or the score's. Cached, so that the same score gives the same array.
+  // The strip to lay on the floor: the score's. Cached, so that the same score gives the same array.
   stripes(s = this.s) {
-    if (s.floor) return s.floor;
     if (!this.cache || this.cache.score !== s.score || this.cache.unit !== s.unit) this.cache = { score: s.score, unit: s.unit, out: stripesFromScore(s.score, s.unit) };
     return this.cache.out;
   }
@@ -160,19 +158,6 @@ export class Telemetry {
     this.s.selected = -1;
     this.setScore(read.map(({ n, d }) => ({ n, d })));
   }
-
-  // ---- the virtual floor (the cards a person lays down) --------------------------------------------------
-  editFloor(edit) {
-    const next = cleanStripes(edit(this.stripes().map(({ c, mm }) => ({ c, mm }))));
-    this.s.floor = next.slice(0, STRIPES_MAX);
-    this.publish();
-  }
-
-  setStripeColour(i, c) { this.editFloor((list) => list.map((s, k) => (k === i ? { ...s, c } : s))); }
-  resizeStripe(i, delta) { this.editFloor((list) => list.map((s, k) => (k === i ? { ...s, mm: Math.max(STRIPE_MIN_MM, Math.min(STRIPE_MAX_MM, s.mm + delta)) } : s))); }
-  removeStripe(i) { this.editFloor((list) => list.filter((_, k) => k !== i)); }
-  addStripe(c) { this.editFloor((list) => [...list, { c, mm: this.s.unit }]); }
-  setFloor(list) { this.s.floor = list ? cleanStripes(list) : null; this.publish(); }
 
   // ---- the instrument and the speed ----------------------------------------------------------------
   chooseSpeed(v, now = Date.now()) { this.s.speed = clampSpeed(v); this.hold.speed = now + HOLD_MS; this.publish(); }

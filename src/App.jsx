@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import ScoreCard from './components/ScoreCard.jsx';
-import StripCard from './components/StripCard.jsx';
+import Track from './components/Track.jsx';
+import Prepare from './components/Prepare.jsx';
 import { ReadBar, RobotSettings } from './components/RobotCard.jsx';
-import Floor from './components/Floor.jsx';
 import Reading from './components/Reading.jsx';
 import LinkInfo from './components/LinkInfo.jsx';
 import QrShow from './components/QrShow.jsx';
@@ -10,7 +10,7 @@ import QrScan from './components/QrScan.jsx';
 import Settings from './components/Settings.jsx';
 import Help from './components/Help.jsx';
 import Manual from './components/Manual.jsx';
-import { BluetoothIcon, HelpIcon, QrIcon, ScanIcon, WarnIcon } from './icons.jsx';
+import { BluetoothIcon, HelpIcon, QrIcon, ScanIcon, TargetIcon, WarnIcon } from './icons.jsx';
 import { I18N, detectLang } from './i18n.js';
 import { Telemetry } from './store.js';
 import { SimBackend } from './sim/sim-backend.js';
@@ -20,15 +20,16 @@ import { CMD } from './protocol.js';
 import { APP_LINKS, applyConfig, decodeConfig, encodeConfig } from './share.js';
 import { cleanName, formatWhen, randomName } from './names.js';
 import { REST, DEFAULT_SPEED, UNIT_DEFAULT, NOTES, mmPerUnit } from './spec.js';
-import { EXAMPLES, parseScore, scoreText, parseStripes, stripesText, stripLength, floorColourAt, startX, speedCheck, beatSeconds, tempo } from './score.js';
+import { EXAMPLES, parseScore, scoreText, stripesFromScore, stripLength, floorColourAt, startX, compare, speedCheck, beatSeconds, tempo } from './score.js';
+import { readingMarks } from './track.js';
 import { playNote, playScore, robotSound, silence, wakeSound } from './sound.js';
 
 const load = (key, fallback) => { try { const v = localStorage.getItem(key); return v == null ? fallback : v; } catch { return fallback; } };
 const save = (key, value) => { try { localStorage.setItem(key, value); } catch { /* private mode */ } };
-// What the person is making now (the score and the floor) is kept for this tab only: a reload finds it again, a new visit starts with an
+// What the person is making now (the score) is kept for this tab only: a reload finds it again, a new visit starts with an
 // empty score (a tune from another day, played again by a robot, would be a surprise).
 const loadTab = (key, fallback) => { try { const v = sessionStorage.getItem(key); return v == null ? fallback : v; } catch { return fallback; } };
-const saveTab = (key, value) => { try { if (value == null) sessionStorage.removeItem(key); else sessionStorage.setItem(key, value); } catch { /* private mode */ } };
+const saveTab = (key, value) => { try { sessionStorage.setItem(key, value); } catch { /* private mode */ } };
 
 export default function App() {
   const [lang, setLang] = useState(detectLang);
@@ -55,10 +56,8 @@ export default function App() {
 
   const tele = useRef(null);
   if (!tele.current) {
-    const floorText = loadTab('music.floor', null);
     tele.current = new Telemetry({
       score: parseScore(loadTab('music.score', '')) || [],
-      floor: floorText == null ? null : parseStripes(floorText),
       unit: Number(load('music.unit', UNIT_DEFAULT)),
       speed: Number(load('music.speed', DEFAULT_SPEED)),
       instrument: Number(load('music.instrument', 0)),
@@ -101,7 +100,6 @@ export default function App() {
   useEffect(() => { save('music.speed', String(snap.speed)); }, [snap.speed]);
   useEffect(() => { save('music.instrument', String(snap.instrument)); }, [snap.instrument]);
   useEffect(() => { saveTab('music.score', scoreText(snap.score)); }, [snap.score]);
-  useEffect(() => { saveTab('music.floor', snap.floor ? stripesText(snap.floor) : null); }, [snap.floor]);
 
   // a page that goes to the background stops the virtual robot's clock: its held tone must not go on alone
   useEffect(() => {
@@ -126,7 +124,7 @@ export default function App() {
     return () => { cancelAnimationFrame(raf); sim.current.stop(); silence(); };
   }, []);
 
-  // the virtual floor follows the score (or the cards the person has moved)
+  // the virtual floor is the strip of the score
   const stripes = tele.current.stripes(snap);
   useEffect(() => { if (sourceRef.current === 'virtual') sim.current.setFloor(stripes); }, [stripes]);
 
@@ -250,12 +248,12 @@ export default function App() {
   }, [endListening]);
   const example = useCallback((id) => {
     const found = EXAMPLES.find((x) => x.id === id);
-    if (found) edit((store) => { store.s.selected = -1; store.setScore(parseScore(found.text)); store.setFloor(null); store.forgetReading(); });
+    if (found) edit((store) => { store.s.selected = -1; store.setScore(parseScore(found.text)); store.forgetReading(); });
   }, [edit]);
 
   // ---- the QR code of the configuration: what it shows, and what a scanned one sets up (share.js) -------------------
   const showQr = () => setQr({
-    show: encodeConfig({ lang, showName, score: snap.score, unit: snap.unit, speed: snap.speed, instrument: snap.instrument, floor: snap.floor }),
+    show: encodeConfig({ lang, showName, score: snap.score, unit: snap.unit, speed: snap.speed, instrument: snap.instrument }),
     caption: { name: showName ? name.trim() : '', when: formatWhen(new Date(), lang) },
   });
   const scanQr = () => setQr({ scan: true });
@@ -325,10 +323,17 @@ export default function App() {
   const check = speedCheck(stripes, snap.speed, k);
   const heardRead = tele.current.read(snap);
   const active = tele.current.readingGoesOn(snap);
-  // the place of the wanted score the robot is at, to light it up: the one that is being played, or the one it is reading
-  const readingAt = active && heardRead.length ? heardRead.length - 1 : -1;
-  const wantedAt = readingAt >= 0 && !snap.floor ? snap.score.map((e, i) => ({ ...e, i })).filter((e) => (snap.reading.mode === 'hand' ? e.n >= 0 : true))[readingAt]?.i ?? -1 : -1;
-  const current = listening ? playhead : wantedAt;
+  const result = compare(snap.score, heardRead, { mode: snap.reading.mode, active });
+  // with no score written, what the robot reads is what the picture shows
+  const ghost = !snap.score.length && heardRead.length > 0;
+  const shownEvents = ghost ? heardRead : snap.score;
+  const marks = result.target.length && heardRead.length ? readingMarks(result, heardRead) : null;
+  // the place the music is at, to light it up: the one that is being played, or the one the robot is reading
+  const readingAt = active ? heardRead.length - 1 : -1;
+  const readingPlace = readingAt < 0 ? -1 : ghost ? readingAt : result.target[readingAt]?.from ?? -1;
+  const current = listening ? playhead : readingPlace;
+  // the page scrolls after the music, but not under the finger of someone who moves the virtual robot by hand
+  const follow = listening || snap.state === 'drive' || (live && snap.state === 'hand');
 
   return (
     <div className="app">
@@ -373,34 +378,46 @@ export default function App() {
       )}
 
       <main className="stage">
-        <div className="col">
-          <ScoreCard
-            t={t} score={snap.score} selected={snap.selected} beats={snap.beats} current={current} canUndo={snap.history.length > 0} listening={listening}
-            onAdd={add} onSelect={(i) => edit((s) => s.select(i))} onBeats={(d) => edit((s) => s.setBeats(d))} onShift={(d) => edit((s) => s.shiftPitch(d))}
-            onMove={(d) => edit((s) => s.moveNote(d))} onRemove={() => edit((s) => s.removeNote())} onUndo={() => edit((s) => s.undo())}
-            onClear={() => edit((s) => s.clearScore())} onListen={listen} onExample={example}
+        <ScoreCard
+          t={t} score={snap.score} selected={snap.selected} beats={snap.beats} canUndo={snap.history.length > 0} listening={listening}
+          onAdd={add} onSelect={(i) => edit((s) => s.select(i))} onBeats={(d) => edit((s) => s.setBeats(d))} onShift={(d) => edit((s) => s.shiftPitch(d))}
+          onMove={(d) => edit((s) => s.moveNote(d))} onRemove={() => edit((s) => s.removeNote())} onUndo={() => edit((s) => s.undo())}
+          onClear={() => edit((s) => s.clearScore())} onListen={listen} onExample={example}
+          bar={(
+            <>
+              <ReadBar
+                t={t} snap={snap} online={online} live={live} sending={sending} check={check} onDrive={() => read('drive')} onHand={() => read('hand')} onStop={stop}
+                simSpeed={simSpeed} onSimSpeed={setSimSpeed} sound={sound} onSound={(v) => { setSound(v); if (v) wakeSound(); }}
+              />
+              <Reading t={t} result={result} read={heardRead} mode={snap.reading.mode} active={active} onCopy={() => edit((s) => s.copyReading())} />
+            </>
+          )}
+          under={(
+            <>
+              {!shownEvents.length && <p className="empty muted">{t.score.empty}</p>}
+              {live ? <p className="muted small">{t.real.floor}</p> : snap.score.length > 0 && (
+                <div className="floor-tools">
+                  <button type="button" className="btn small" onClick={() => place(startX())}><TargetIcon size={15} />{t.floor.home}</button>
+                  <p className="muted small">{t.floor.hint}</p>
+                </div>
+              )}
+            </>
+          )}
+        >
+          <Track
+            t={t} lang={lang} events={shownEvents} stripes={ghost ? stripesFromScore(heardRead, snap.unit) : stripes} unit={snap.unit} ghost={ghost}
+            selected={ghost ? -1 : snap.selected} current={current} marks={marks} onSelect={ghost ? null : (i) => edit((s) => s.select(i))}
+            robot={live ? null : { x: snap.x, state: snap.state, shown: snap.shown, seen: floorColourAt(stripes, snap.x), edge: snap.edge, onPlace: place }}
+            follow={follow}
           />
-          <StripCard t={t} lang={lang} score={snap.score} unit={snap.unit} current={current} onUnit={(mm) => edit((s) => s.setUnit(mm))} />
-        </div>
+        </ScoreCard>
 
-        <div className="col side">
+        <div className="below">
           <section className="card robot-card" aria-label={t.robot.title}>
             <h2>{t.robot.title}</h2>
-            <ReadBar
-              t={t} snap={snap} online={online} live={live} sending={sending} check={check} onDrive={() => read('drive')} onHand={() => read('hand')} onStop={stop}
-              simSpeed={simSpeed} onSimSpeed={setSimSpeed} sound={sound} onSound={(v) => { setSound(v); if (v) wakeSound(); }}
-            />
-            {live ? <p className="muted small">{t.real.floor}</p> : (
-              <Floor
-                t={t} lang={lang} stripes={stripes} changed={!!snap.floor} x={snap.x} state={snap.state} shown={snap.shown}
-                seen={floorColourAt(stripes, snap.x)} onPlace={place}
-                onColour={(i, c) => tele.current.setStripeColour(i, c)} onResize={(i, d) => tele.current.resizeStripe(i, d)} onRemove={(i) => tele.current.removeStripe(i)}
-                onAdd={(c) => tele.current.addStripe(c)} onFromScore={() => tele.current.setFloor(null)}
-              />
-            )}
-            <Reading t={t} score={snap.score} read={heardRead} mode={snap.reading.mode} active={active} onCopy={() => edit((s) => s.copyReading())} />
             <RobotSettings t={t} snap={snap} online={online} tempo={tempo(snap.unit, snap.speed, k)} onInstrument={setInstrument} onSpeed={setSpeed} />
           </section>
+          <Prepare t={t} lang={lang} stripes={stripes} unit={snap.unit} onUnit={(mm) => edit((s) => s.setUnit(mm))} />
         </div>
       </main>
 

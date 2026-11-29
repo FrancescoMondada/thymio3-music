@@ -80,6 +80,3 @@ export const SAFE_MS = 300;                     // a stripe crossed faster than 
 
 export const BEATS = [1, 2, 3, 4];
 export const SCORE_MAX = 64;                    // events of a score
-export const STRIPES_MAX = 130;                 // stripes of a floor
-export const STRIPE_MIN_MM = 5;
-export const STRIPE_MAX_MM = 400;

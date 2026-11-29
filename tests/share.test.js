@@ -2,19 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PREFIX, MAX_TEXT, APP_URL, APP_LINKS, encodeConfig, decodeConfig, applyConfig } from '../src/share.js';
 import { Telemetry } from '../src/store.js';
-import { parseScore, parseStripes, scoreText } from '../src/score.js';
-import { SCORE_MAX, STRIPES_MAX } from '../src/spec.js';
+import { parseScore, scoreText } from '../src/score.js';
+import { SCORE_MAX } from '../src/spec.js';
 
 const full = { lang: 'fr', showName: false, score: parseScore('cccde2'), unit: 40, speed: 100, instrument: 0 };
 
 test('the configuration is one short line: the format, then letter=value fields', () => {
   assert.equal(encodeConfig(full), `${PREFIX};l=fr;p=0;s=cccde2;u=40;v=100;i=0`);
-  assert.equal(encodeConfig({ ...full, floor: parseStripes('r40w15y80') }), `${PREFIX};l=fr;p=0;s=cccde2;u=40;v=100;i=0;f=r40w15y80`);
   assert.equal(encodeConfig({}), PREFIX);
 });
 
 test('what is written is read back, whole', () => {
-  for (const c of [full, { lang: 'de', showName: true, score: [], unit: 100, speed: 500, instrument: 6, floor: [] }, { ...full, floor: parseStripes('k5w400') }]) {
+  for (const c of [full, { lang: 'de', showName: true, score: [], unit: 100, speed: 500, instrument: 6 }]) {
     assert.deepEqual(decodeConfig(encodeConfig(c)), c);
   }
 });
@@ -35,22 +34,24 @@ test('a text that is not one of ours is not read, whatever it says', () => {
 });
 
 test('the biggest configuration fits the limit', () => {
-  const big = encodeConfig({ lang: 'en', showName: true, score: Array.from({ length: SCORE_MAX }, () => ({ n: 5, d: 4 })), unit: 100, speed: 500, instrument: 6, floor: Array.from({ length: STRIPES_MAX }, () => ({ c: 'w', mm: 400 })) });
+  const big = encodeConfig({ lang: 'en', showName: true, score: Array.from({ length: SCORE_MAX }, () => ({ n: 5, d: 4 })), unit: 100, speed: 500, instrument: 6 });
   assert.ok(big.length <= MAX_TEXT, String(big.length));
-  assert.equal(decodeConfig(big).floor.length, STRIPES_MAX);
+  assert.equal(decodeConfig(big).score.length, SCORE_MAX);
 });
 
-test('a configuration read is set up in the page: the score, the strip, the settings, and the robot is told', () => {
-  const store = new Telemetry({ score: parseScore('aaa'), floor: parseStripes('b40') });
+test('a configuration read is set up in the page: the score, the settings, and the robot is told', () => {
+  const store = new Telemetry({ score: parseScore('aaa') });
   const change = applyConfig(store, decodeConfig(`${PREFIX};s=cd2;u=50;v=150;i=3`));
   assert.equal(scoreText(store.s.score), 'cd2');
-  assert.equal(store.s.floor, null, 'a code with a score and no floor puts the floor back to the score');
   assert.deepEqual([store.s.unit, store.s.speed, store.s.instrument], [50, 150, 3]);
   assert.deepEqual(change, { speed: 150, instrument: 3 });
-  assert.deepEqual(applyConfig(store, decodeConfig(`${PREFIX};s=c;f=r40y40`)), {});
-  assert.equal(store.s.floor.length, 2);
+  assert.deepEqual(applyConfig(store, decodeConfig(`${PREFIX};s=c`)), {});
   store.undo();
   assert.equal(scoreText(store.s.score), 'cd2', 'the score that was there can be brought back');
+});
+
+test('a code of the first version, with the stripes of a floor changed by hand, still gives its score', () => {
+  assert.deepEqual(decodeConfig(`${PREFIX};s=cd;u=40;f=r25w15r40y40`), { score: parseScore('cd'), unit: 40 });
 });
 
 test('nothing is set up while the robot reads, or from something that is not a configuration', () => {

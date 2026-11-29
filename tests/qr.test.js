@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { qrMatrix, qrPath, readQr } from '../src/qr.js';
 import { encodeConfig, APP_LINKS } from '../src/share.js';
 import { parseScore, EXAMPLES } from '../src/score.js';
-import { SCORE_MAX, STRIPES_MAX } from '../src/spec.js';
+import { SCORE_MAX } from '../src/spec.js';
 
 // The matrix as the image a camera would see: dark modules black on white, a quiet zone of 4 modules, `k` pixels a module
 function picture(code, k = 6, quiet = 4) {
@@ -22,7 +22,7 @@ function picture(code, k = 6, quiet = 4) {
 }
 
 const tune = encodeConfig({ lang: 'fr', showName: false, score: parseScore(EXAMPLES[0].text), unit: 40, speed: 100, instrument: 0 });
-const biggest = encodeConfig({ lang: 'en', showName: true, score: Array.from({ length: SCORE_MAX }, () => ({ n: 5, d: 4 })), unit: 100, speed: 500, instrument: 6, floor: Array.from({ length: STRIPES_MAX }, (_, i) => ({ c: 'rygcbpwk'[i % 8], mm: 400 - i })) });      // the longest score and the longest floor together
+const biggest = encodeConfig({ lang: 'en', showName: true, score: Array.from({ length: SCORE_MAX }, () => ({ n: 5, d: 4 })), unit: 100, speed: 500, instrument: 6 });      // the longest score
 
 test('a code is read back as the text it was made for', async () => {
   for (const text of [tune, biggest, 'T3M1;s=c', encodeConfig({ speed: 100, instrument: 1 })]) {
@@ -34,7 +34,7 @@ test('a code is read back as the text it was made for', async () => {
 
 test('the code of a usual configuration is a small one, easy to scan across a room; the biggest one still is readable', () => {
   assert.ok(qrMatrix(tune).size <= 41, `${qrMatrix(tune).size} modules a side`);
-  assert.ok(qrMatrix(biggest).size <= 105, `${qrMatrix(biggest).size} modules a side`);
+  assert.ok(qrMatrix(biggest).size <= 61, `${qrMatrix(biggest).size} modules a side`);
 });
 
 test('a text that does not fit gives no code, and an image without a code gives no text', async () => {

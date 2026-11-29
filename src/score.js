@@ -4,7 +4,7 @@
 // A strip is a list of stripes { c, mm }: a colour letter (r y g c b p w k) and a length on the floor. A stripe made from a score also
 // says which event it comes from (`from`, -1 for none) and whether it is only a separator (`sep`).
 import {
-  REST, NOTES, BEATS, SCORE_MAX, STRIPES_MAX, STRIPE_MIN_MM, STRIPE_MAX_MM, COLOUR_CODES, LEAD_MM, TAIL_MM, STOP_BAR_MM, REST_FRACTION,
+  REST, NOTES, BEATS, SCORE_MAX, COLOUR_CODES, LEAD_MM, TAIL_MM, STOP_BAR_MM, REST_FRACTION,
   SAFE_MS, SPEED_STEP, MIN_SPEED, MAX_SPEED, colourOfNote, noteOfColour, separatorMm,
 } from './spec.js';
 
@@ -68,19 +68,6 @@ export function floorColourAt(stripes, x) {
   return 'w';
 }
 export const startX = () => -LEAD_MM / 2;                       // where the colour sensor of the virtual robot starts
-
-// ---- a strip as a text, for the QR code: "r40w15y80" -----------------------------------------------------------
-export const cleanStripes = (list) => (Array.isArray(list) ? list : [])
-  .filter((s) => s && COLOUR_CODES.includes(s.c) && Number.isInteger(s.mm) && s.mm >= STRIPE_MIN_MM && s.mm <= STRIPE_MAX_MM)
-  .slice(0, STRIPES_MAX)
-  .map(({ c, mm }) => ({ c, mm, from: -1, sep: false }));
-export const stripesText = (stripes) => cleanStripes(stripes).map((s) => `${s.c}${s.mm}`).join('');
-export function parseStripes(text) {
-  if (typeof text !== 'string' || !/^([rygcbpwk]\d{1,3})*$/.test(text)) return null;
-  const out = (text.match(/[rygcbpwk]\d{1,3}/g) || []).map((p) => ({ c: p[0], mm: Number(p.slice(1)) }));
-  if (out.length > STRIPES_MAX || !out.every((s) => s.mm >= STRIPE_MIN_MM && s.mm <= STRIPE_MAX_MM)) return null;
-  return cleanStripes(out);
-}
 
 // ---- what the robot reads -> a score ----------------------------------------------------------------------------
 // `segments`: what the robot has said it hears, in order, each { c, at }: a note colour, 'w' or '-' (silence), and the distance in mm at

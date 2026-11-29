@@ -1,20 +1,17 @@
 // The configuration of the page as a short text, for a QR code, and back. A teacher shows the code, the students scan it and end up with
-// the same page: the language, the score, the length of a beat on the floor, the speed, the instrument and, when the virtual floor was
-// changed by hand, its stripes.
+// the same page: the language, the score, the length of a beat on the floor, the speed and the instrument.
 //
 //   T3M1;l=fr;p=0;s=cccde2d2ceddc4;u=40;v=100;i=0
-//   T3M1;l=fr;p=0;s=ccd;u=40;v=100;i=1;f=r25w15r40y40
 //
 // The first word names the format and its version (the cards application writes T3C1, the learning one T3L1, the drawing one T3D1: their
 // codes are not ours). A field is `letter=value`; the order does not matter, a field that is missing leaves that part of the page as it
 // is, and a field that is not valid is dropped: what comes from a scan is data, read strictly, never run. `s` is the score (c d e f g a:
 // Do..La, z a rest, followed by the beats when more than one; `s=` an empty score), `u` the length of a beat in mm, `v` the robot's
-// speed, `i` the instrument (0..6), `f` the stripes of the virtual floor (colour letter and mm) when they are not simply the score's: a
-// code with a score and no `f` puts the floor back to following the score. `p` is the setting "show the pseudonym under the QR code"
+// speed, `i` the instrument (0..6). `p` is the setting "show the pseudonym under the QR code"
 // (1 yes, 0 no): the setting travels, the pseudonym itself does not (it is text written on the page of each device).
 import { LANGS } from './i18n.js';
 import { UNIT_MIN, UNIT_MAX, UNIT_STEP, MIN_SPEED, MAX_SPEED, INSTRUMENTS, clampSpeed, clampUnit, clampInstrument } from './spec.js';
-import { scoreText, parseScore, stripesText, parseStripes } from './score.js';
+import { scoreText, parseScore } from './score.js';
 
 export const PREFIX = 'T3M1';
 export const APP_URL = 'https://francescomondada.github.io/thymio3-music/';   // the demo, for the QR code that opens it on the other screens of a class
@@ -27,13 +24,13 @@ export const APP_LINKS = {
   web: APP_URL,
   ios: `bluefy://open?url=${encodeURIComponent(APP_URL)}`,
 };
-export const MAX_TEXT = 700;                                   // a longer text is not ours (ours is about 690 characters at most)
+export const MAX_TEXT = 700;                                   // a longer text is not ours (ours is about 170 characters at most)
 
 const INT = /^\d{1,4}$/;
 const int = (s) => (INT.test(s) ? Number(s) : NaN);
 const within = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
 
-// What the page holds -> the text. `c`: { lang, showName, score, unit, speed, instrument, floor }; a part that is missing is left out.
+// What the page holds -> the text. `c`: { lang, showName, score, unit, speed, instrument }; a part that is missing is left out.
 export function encodeConfig(c) {
   const out = [PREFIX];
   if (LANGS.some((l) => l.id === c.lang)) out.push(`l=${c.lang}`);
@@ -42,7 +39,6 @@ export function encodeConfig(c) {
   if (c.unit != null) out.push(`u=${clampUnit(c.unit)}`);
   if (c.speed != null) out.push(`v=${clampSpeed(c.speed)}`);
   if (c.instrument != null) out.push(`i=${clampInstrument(c.instrument)}`);
-  if (Array.isArray(c.floor)) out.push(`f=${stripesText(c.floor)}`);
   return out.join(';');
 }
 
@@ -63,8 +59,7 @@ export function decodeConfig(text) {
       case 'u': { const n = int(v); if (within(n, UNIT_MIN, UNIT_MAX) && n % UNIT_STEP === 0) out.unit = n; break; }
       case 'v': { const n = int(v); if (within(n, MIN_SPEED, MAX_SPEED)) out.speed = n; break; }
       case 'i': { const n = int(v); if (within(n, 0, INSTRUMENTS.length - 1)) out.instrument = n; break; }
-      case 'f': { const floor = parseStripes(v); if (floor) out.floor = floor; break; }
-      default: break;                                 // a field of a later version: ignored
+      default: break;                                 // a field of another version: ignored
     }
   }
   return Object.keys(out).length ? out : null;
@@ -77,9 +72,8 @@ export function applyConfig(store, cfg) {
   if (cfg.score) {
     store.s.selected = -1;
     store.setScore(cfg.score);
-    store.setFloor(cfg.floor ?? null);
     store.forgetReading();
-  } else if (cfg.floor) store.setFloor(cfg.floor);
+  }
   if (cfg.unit != null) store.setUnit(cfg.unit);
   if (cfg.speed != null) store.chooseSpeed(cfg.speed);
   if (cfg.instrument != null) store.chooseInstrument(cfg.instrument);

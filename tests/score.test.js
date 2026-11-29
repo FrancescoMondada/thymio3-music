@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  cleanScore, scoreText, parseScore, EXAMPLES, stripesFromScore, stripLength, shoppingList, floorColourAt, stripesText, parseStripes,
+  cleanScore, scoreText, parseScore, EXAMPLES, stripesFromScore, stripLength, shoppingList, floorColourAt,
   readScore, normalize, compare, speedCheck, tempo, startX,
 } from '../src/score.js';
 import { SCORE_MAX, NOTES, REST, mmPerUnit, separatorMm, noteOfColour, colourOfNote, TAIL_MM, STOP_BAR_MM, UNIT_MIN, UNIT_MAX } from '../src/spec.js';
@@ -67,13 +67,6 @@ test('the floor: white before, the stripes, white, the black bar, white', () => 
   const at = (x) => floorColourAt(stripes, x);
   assert.deepEqual([at(-1), at(0), at(39.9), at(40), at(79.9), at(80), at(80 + TAIL_MM - 0.1), at(80 + TAIL_MM), at(80 + TAIL_MM + STOP_BAR_MM)], ['w', 'r', 'r', 'y', 'y', 'w', 'w', 'k', 'w']);
   assert.ok(startX() < 0);
-});
-
-test('a floor as a short text and back', () => {
-  const text = 'r25w15y80k40';
-  assert.equal(stripesText(parseStripes(text)), text);
-  assert.deepEqual(parseStripes(''), []);
-  for (const bad of ['r', 'x40', 'r4', 'r401', 'r4000', 'r40;', 'r40,y40', '40r', null, 'w40'.repeat(131)]) assert.equal(parseStripes(bad), null, String(bad));
 });
 
 const seg = (c, at) => ({ c, at });

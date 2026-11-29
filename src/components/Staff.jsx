@@ -1,25 +1,13 @@
 import React from 'react';
 import { PRINT_CSS, colourOfNote } from '../spec.js';
-import { useSize } from '../util.js';
-import { fmt, beatsText } from '../i18n.js';
 
-// A score on staves (treble clef, four beats to a bar), as many lines as the width asks for. Each note head has the colour that plays it;
-// under the staff, a band shows the same colours (the strip, in small) and the names of the notes. With `marks`, a sign under each note
-// says how it compares with the wanted score.
-const GAP = 11;                      // between two lines of the staff
-const TOP = 22;                      // the top line
-const BOTTOM = TOP + 4 * GAP;        // the bottom line: Mi
-const BAND_Y = BOTTOM + 23;
-const BAND_H = 15;
-const NAME_Y = BAND_Y + BAND_H + 16;
-const MARK_Y = NAME_Y + 17;
-const CLEF_W = 36;
-const TIME_W = 18;
-const BAR_W = 12;
-const WIDTHS = [0, 40, 52, 64, 76];  // the room of an event, by its beats
-const BEATS_PER_BAR = 4;
+// The signs of music: the treble clef, a note whose head has the colour that plays it, the rests. The staff has five lines (GAP apart,
+// the top one at TOP); Do sits on a short line of its own under it.
+export const GAP = 11;                      // between two lines of the staff
+export const TOP = 22;                      // the top line
+export const BOTTOM = TOP + 4 * GAP;        // the bottom line: Mi
 
-// the height of a note: Do sits on a short line under the staff, each note half a gap higher
+// the height of a note: each note half a gap higher than the one before
 export const noteY = (n) => BOTTOM - (n - 2) * (GAP / 2);
 
 export function Clef({ x = 6 }) {
@@ -56,91 +44,5 @@ function Rest({ d, x }) {
       {d === 3 && <circle cx={x + 14} cy={middle - 4} r="2.4" />}
       {d === 4 && <rect x={x - 8} y={TOP + GAP} width="16" height="6" />}
     </g>
-  );
-}
-
-const MARK = {
-  ok: 'M-4.5 0.5 L-1.5 3.5 L4.5 -3', wrong: 'M-3.5 -3.5 L3.5 3.5 M3.5 -3.5 L-3.5 3.5', extra: 'M-4.5 0 H4.5 M0 -4.5 V4.5', rhythm: 'M-4.5 1.5 Q-2.2 -3 0 0 T4.5 -1.5',
-};
-
-// The events laid out on lines: [{ items: [{ i, x, w, bar }], width }]. A bar goes to the next line when it does not fit.
-export function layout(events, width) {
-  const bars = [];
-  let bar = [];
-  let beats = 0;
-  events.forEach((e, i) => {
-    bar.push({ i, w: WIDTHS[e.d] });
-    beats += e.d;
-    if (beats >= BEATS_PER_BAR) { bars.push(bar); bar = []; beats %= BEATS_PER_BAR; }
-  });
-  if (bar.length) bars.push(bar);
-  const closed = (list) => list.reduce((s, it) => s + events[it.i].d, 0);
-  const lines = [{ items: [], x: CLEF_W + TIME_W }];
-  let total = 0;
-  for (const b of bars) {
-    total += closed(b);
-    const need = b.reduce((s, it) => s + it.w, 0);
-    let line = lines[lines.length - 1];
-    if (line.items.length && line.x + need > width - 4) { line = { items: [], x: CLEF_W + 4 }; lines.push(line); }
-    for (const it of b) {
-      if (line.items.length && line.x + it.w > width - 4) { line = { items: [], x: CLEF_W + 4 }; lines.push(line); }
-      line.items.push({ i: it.i, x: line.x, w: it.w, bar: false });
-      line.x += it.w;
-    }
-    if (total % BEATS_PER_BAR === 0 || closed(b) >= BEATS_PER_BAR) { line.items[line.items.length - 1].bar = true; line.x += BAR_W; }
-  }
-  return lines;
-}
-
-export default function Staff({ t, events, label, selected = -1, current = -1, marks = null, onSelect = null, ghost = false }) {
-  const [ref, size] = useSize({ width: 600, height: 100 });
-  const width = Math.max(220, Math.floor(size.width));
-  const lines = layout(events, width);
-  const height = marks ? MARK_Y + 14 : NAME_Y + 8;
-  const nameOf = (n) => (n < 0 ? t.notes.rest : t.notes[`n${n}`]);
-  return (
-    <div className={ghost ? 'staff ghost' : 'staff'} ref={ref} role="group" aria-label={label}>
-      {lines.map((line, k) => {
-        const end = Math.min(width - 2, Math.max(line.x + 6, lines.length > 1 ? width - 2 : 190));
-        return (
-          <svg key={k} width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="staff-line">
-            <g className="lines">{[0, 1, 2, 3, 4].map((j) => <path key={j} d={`M2 ${TOP + j * GAP} H${end}`} />)}</g>
-            <Clef />
-            {k === 0 && <g className="time" aria-hidden="true"><text x={CLEF_W + 7} y={TOP + 2 * GAP - 2}>4</text><text x={CLEF_W + 7} y={BOTTOM - 2}>4</text></g>}
-            {line.items.map(({ i, x, w, bar }) => {
-              const e = events[i];
-              const mid = x + Math.min(w / 2, 22);
-              const c = colourOfNote(e.n);
-              const again = e.n >= 0 && events[i + 1]?.n === e.n;
-              const mark = marks?.[i];
-              const what = nameOf(e.n);
-              const aria = `${fmt(t.score.event, { i: i + 1, what, beats: beatsText(t, e.d) })}${mark ? `, ${t.reading[`mark${mark[0].toUpperCase()}${mark.slice(1)}`]}` : ''}`;
-              return (
-                <g
-                  key={i} className={`event${i === selected ? ' selected' : ''}${i === current ? ' current' : ''}${e.open ? ' open' : ''}${onSelect ? ' pickable' : ''}`}
-                  role={onSelect ? 'button' : 'img'} tabIndex={onSelect ? 0 : undefined} aria-label={aria} aria-pressed={onSelect ? i === selected : undefined}
-                  onClick={onSelect ? () => onSelect(i) : undefined}
-                  onKeyDown={onSelect ? (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); onSelect(i); } } : undefined}
-                  data-note={e.n} data-beats={e.d} data-mark={mark || undefined}
-                >
-                  <rect className="back" x={x + 1} y="2" width={w - 2} height={height - 4} rx="8" />
-                  <Note n={e.n} d={e.d} x={mid} />
-                  <rect className="band" x={x} y={BAND_Y} width={w} height={BAND_H} fill={PRINT_CSS[c]} />
-                  {again && <rect className="band sep" x={x + w - 7} y={BAND_Y} width="7" height={BAND_H} fill={PRINT_CSS.w} />}
-                  <text className="name" x={mid} y={NAME_Y} textAnchor="middle">{e.n < 0 ? '–' : what}</text>
-                  {mark && (
-                    <g className={`mark ${mark}`} transform={`translate(${mid} ${MARK_Y})`}>
-                      <circle r="9" />
-                      <path d={MARK[mark]} />
-                    </g>
-                  )}
-                  {bar && <path className="barline" d={`M${x + w + BAR_W / 2} ${TOP} V${BOTTOM}`} />}
-                </g>
-              );
-            })}
-          </svg>
-        );
-      })}
-    </div>
   );
 }

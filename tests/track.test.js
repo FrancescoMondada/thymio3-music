@@ -1,0 +1,92 @@
+// Where things are in the page's picture: a note is above its stripe, the lines follow each other along the floor, and the robot that is
+// dragged goes where it is drawn.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { layoutTrack, stripPieces, rowOfMm, xOfMm, robotSpot, mmAtPoint, readingMarks, ROW_H, STRIP_Y, LEFT } from '../src/track.js';
+import { EXAMPLES, parseScore, stripesFromScore, stripLength, compare, startX } from '../src/score.js';
+import { REST, SCORE_MAX, TAIL_MM, STOP_BAR_MM, UNIT_MIN, UNIT_MAX } from '../src/spec.js';
+
+let seed = 11;
+const rand = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+const random = (len) => Array.from({ length: len }, () => ({ n: rand(7) - 1, d: 1 + rand(4) }));
+const scores = [...EXAMPLES.map((x) => parseScore(x.text)), parseScore('c'), parseScore('c4c4'), parseScore('c3d4e4'), random(SCORE_MAX), ...Array.from({ length: 40 }, () => random(1 + rand(20)))];
+const widths = [262, 300, 336, 420, 700, 810, 1200];
+
+const each = (fn) => {
+  for (const score of scores) for (const width of widths) for (const unit of [UNIT_MIN, 40, UNIT_MAX]) fn(score, layoutTrack(score, width, unit), unit);
+};
+
+test('every note is on one line, inside the picture, in order, and the lines follow each other along the floor', () => {
+  each((score, layout, unit) => {
+    assert.equal(layout.items.length, score.length);
+    layout.items.forEach((it, i) => {
+      assert.equal(it.i, i);
+      assert.ok(it.x >= LEFT && it.x + it.w <= layout.width + 0.5, `${i}: ${it.x} ${it.w} ${layout.width}`);
+      assert.ok(i === 0 || it.row >= layout.items[i - 1].row);
+    });
+    assert.equal(layout.rows[0].mm0, 0);
+    layout.rows.forEach((row, r) => { if (r) assert.equal(row.mm0, layout.rows[r - 1].mm1); });
+    const length = score.reduce((s, e) => s + e.d, 0) * unit + TAIL_MM + STOP_BAR_MM;
+    assert.equal(layout.rows.at(-1).mm1, length);
+    assert.ok(layout.end.x + (TAIL_MM + STOP_BAR_MM) * layout.ppm <= layout.width + 0.5, 'the end of the strip fits');
+    assert.equal(layout.height, layout.rows.length * ROW_H);
+  });
+});
+
+test('a note is exactly above its stripe: both begin at the same place', () => {
+  each((score, layout, unit) => {
+    const pieces = stripPieces(layout, stripesFromScore(score, unit));
+    let mm = 0;
+    score.forEach((e, i) => {
+      const it = layout.items[i];
+      assert.equal(rowOfMm(layout, mm), it.row);
+      assert.ok(Math.abs(xOfMm(layout, it.row, mm) - it.x) < 1e-6);
+      // (two rests in a row are one white stripe: it begins above the first)
+      if (!(e.n === REST && i && score[i - 1].n === REST)) assert.ok(pieces.some((p) => p.from === i && p.row === it.row && Math.abs(p.x - it.x) < 1e-6), `${i}`);
+      mm += e.d * unit;
+    });
+  });
+});
+
+test('the pieces of the strip are the whole strip and its end, each stripe with its length written once', () => {
+  each((score, layout, unit) => {
+    const stripes = stripesFromScore(score, unit);
+    const pieces = stripPieces(layout, stripes);
+    const px = pieces.reduce((s, p) => s + p.w, 0);
+    assert.ok(Math.abs(px - (stripLength(stripes) + TAIL_MM + STOP_BAR_MM) * layout.ppm) < 1e-6);
+    assert.equal(pieces.filter((p) => p.label).length, stripes.length + 2);
+    assert.deepEqual(pieces.filter((p) => p.tail && p.label).map((p) => p.c), ['w', 'k']);
+    for (const p of pieces) assert.ok(p.x + p.w <= layout.width + 0.5);
+  });
+});
+
+test('an empty score is one empty line, with no end', () => {
+  const layout = layoutTrack([], 800, 40);
+  assert.deepEqual([layout.rows.length, layout.items.length, layout.end, layout.height], [1, 0, null, ROW_H]);
+  assert.deepEqual(stripPieces(layout, []), []);
+});
+
+test('the robot is drawn inside the picture, and dragged to where it is drawn', () => {
+  each((score, layout) => {
+    const length = layout.rows.at(-1).mm1;
+    for (let mm = startX(); mm < length - 1; mm += 13) {
+      const spot = robotSpot(layout, mm);
+      assert.ok(spot.x >= 6 && spot.x <= layout.width - 6);
+      const back = mmAtPoint(layout, spot.x, spot.row * ROW_H + STRIP_Y);
+      assert.ok(Math.abs(back - mm) < 0.6, `${mm} -> ${back} (${layout.width})`);
+    }
+    // the start is far enough from the edge for the robot behind its sensor
+    assert.ok(robotSpot(layout, startX()).x > 40);
+    assert.ok(mmAtPoint(layout, -500, -500) >= -60);
+    assert.ok(Number.isFinite(mmAtPoint(layout, 5000, 50000)));
+  });
+});
+
+test('what was read is set under the note it is compared with, even when rests were merged; what is too much comes after', () => {
+  const score = parseScore('zczzde');
+  const read = [{ n: 0, d: 1 }, { n: REST, d: 2 }, { n: 3, d: 1 }, { n: 2, d: 1 }, { n: 5, d: 1 }];
+  const { at, extra } = readingMarks(compare(score, read), read);
+  assert.deepEqual(Object.keys(at).map(Number), [1, 2, 4, 5]);
+  assert.deepEqual([at[1].mark, at[2].mark, at[4].mark, at[4].n, at[5].mark], ['ok', 'ok', 'wrong', 3, 'ok']);
+  assert.deepEqual(extra.map((e) => [e.mark, e.n]), [['extra', 5]]);
+});
