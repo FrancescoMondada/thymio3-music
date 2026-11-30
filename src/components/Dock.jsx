@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Note } from './Staff.jsx';
-import { PlayIcon, StopIcon, HandIcon, SoundIcon, TargetIcon, UndoIcon, BackspaceIcon, TrashIcon } from '../icons.jsx';
+import { PlayIcon, StopIcon, HandIcon, SoundIcon, ToStartIcon, UndoIcon, BackspaceIcon, TrashIcon } from '../icons.jsx';
 import { NOTES, REST, BEATS, SCORE_MAX, PRINT_CSS, ON_COLOUR } from '../spec.js';
 import { fmt, beatsText } from '../i18n.js';
 
@@ -72,7 +72,7 @@ export default function Dock({
             <button type="button" className="act hand" onClick={onHand} disabled={!online || sending || nothing}><HandIcon size={26} /><span>{t.robot.hand}</span></button>
           </>
         )}
-        {virtual && <button type="button" className="act round home" onClick={onHome} disabled={!count} aria-label={t.floor.home} title={t.floor.home}><TargetIcon size={26} /></button>}
+        {virtual && <button type="button" className="act home" onClick={onHome} disabled={!count} aria-label={t.floor.home} title={t.floor.home}><ToStartIcon size={30} /><span>{t.floor.toStart}</span></button>}
       </div>
       <div className="edits">
         <button type="button" className="act edit undo" onClick={onUndo} disabled={!canUndo}><UndoIcon size={26} /><span>{t.score.undo}</span></button>

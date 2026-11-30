@@ -56,7 +56,7 @@ const fr = {
   },
   floor: {
     robot: 'Le robot virtuel (tire-le le long des couleurs)',
-    home: 'Robot au départ', hint: 'Tire le robot pour le déplacer le long des couleurs.',
+    home: 'Robot au départ', toStart: 'Au départ', hint: 'Tire le robot pour le déplacer le long des couleurs.',
   },
   reading: {
     waiting: 'Le robot cherche une couleur…',
@@ -180,7 +180,7 @@ const en = {
   },
   floor: {
     robot: 'The virtual robot (drag it along the colours)',
-    home: 'Robot to the start', hint: 'Drag the robot to move it along the colours.',
+    home: 'Robot to the start', toStart: 'To the start', hint: 'Drag the robot to move it along the colours.',
   },
   reading: {
     waiting: 'The robot is looking for a colour…',
@@ -304,7 +304,7 @@ const it = {
   },
   floor: {
     robot: 'Il robot virtuale (trascinalo lungo i colori)',
-    home: 'Robot alla partenza', hint: 'Trascina il robot per spostarlo lungo i colori.',
+    home: 'Robot alla partenza', toStart: 'Alla partenza', hint: 'Trascina il robot per spostarlo lungo i colori.',
   },
   reading: {
     waiting: 'Il robot cerca un colore…',
@@ -428,7 +428,7 @@ const de = {
   },
   floor: {
     robot: 'Der virtuelle Roboter (zieh ihn die Farben entlang)',
-    home: 'Roboter an den Start', hint: 'Zieh den Roboter, um ihn die Farben entlang zu verschieben.',
+    home: 'Roboter an den Start', toStart: 'An den Start', hint: 'Zieh den Roboter, um ihn die Farben entlang zu verschieben.',
   },
   reading: {
     waiting: 'Der Roboter sucht eine Farbe…',

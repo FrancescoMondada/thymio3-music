@@ -39,7 +39,16 @@ export const CubeIcon = (p) => <I {...p}><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z
 export const ChevronIcon = (p) => <I {...p}><path d="M9 6l6 6-6 6" /></I>;
 export const BatteryIcon = (p) => <I {...p}><rect x="2.5" y="7" width="16" height="10" rx="2" /><path d="M21 10.5v3M6 10.5v3M10 10.5v3" /></I>;
 export const StopIcon = (p) => <I {...p}><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none" /></I>;
-export const TargetIcon = (p) => <I {...p}><circle cx="12" cy="12" r="7.5" /><circle cx="12" cy="12" r="2" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" /></I>;
+// "The robot to the start": the start line, an arrow back to it, and the robot (seen from above, as on the strip: wheels, round front).
+export const ToStartIcon = (p) => (
+  <I {...p}>
+    <path d="M2.5 4v16" strokeWidth="2.6" />
+    <path d="M11.5 12H6M8.8 9L5.8 12l3 3" />
+    <path d="M14.5 6.5h2a5.5 5.5 0 010 11h-2z" />
+    <path d="M14.5 4h2.5M14.5 20h2.5" strokeWidth="2.8" />
+    <circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none" />
+  </I>
+);
 export const HandIcon = (p) => <I {...p}><path d="M8 12V6.5a1.5 1.5 0 013 0V11M11 11V5a1.5 1.5 0 013 0v6M14 11V6.5a1.5 1.5 0 013 0V13M17 11.5a1.5 1.5 0 013 0V15c0 3.5-2.5 6-6 6h-1c-2.5 0-4-1.2-5.5-3.5L4.5 14a1.5 1.5 0 012.3-1.9L8 13.5" /></I>;
 export const RotateIcon = (p) => <I {...p}><path d="M20 12a8 8 0 11-3-6.2M20 4v4.5h-4.5" /></I>;
 export const BookIcon = (p) => <I {...p}><path d="M12 6.5C10 4.8 7 4.5 3.5 5v13.5c3.5-.5 6.5-.2 8.5 1.5 2-1.7 5-2 8.5-1.5V5c-3.5-.5-6.5-.2-8.5 1.5zM12 6.5V20" /></I>;

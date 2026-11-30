@@ -447,7 +447,6 @@ kbd { font: 600 12px var(--mono); padding: 2px 7px; border-radius: 6px; border: 
 .act:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.18); }
 .act.drive, .act.drive:hover:not(:disabled), .act.listen.on, .act.listen.on:hover { background: var(--ink); border-color: var(--ink); color: var(--surface); }
 .act.stop, .act.stop:hover:not(:disabled) { min-width: 220px; background: var(--critical); border-color: var(--critical); color: #fff; }
-.act.round { flex: none; width: 60px; padding: 0; border-radius: 50%; }
 .act.edit { flex-direction: column; gap: 2px; min-width: 84px; padding: 4px 10px; border-radius: 16px; font-size: 13px; text-align: center; }
 .act.clear { color: var(--critical); }
 /* the eraser, when a note is carried over it */
@@ -523,6 +522,10 @@ kbd { font: 600 12px var(--mono); padding: 2px 7px; border-radius: 6px; border: 
   .duration small { font-size: 10.5px; }
   .bar b { font-size: 28px; }
 }
+/* a tablet lying down: the words of the big buttons go under their drawings, so that the four fit beside the three that take notes away */
+@media (min-width: 901px) and (max-width: 1240px) and (min-height: 521px) {
+  .act:not(.edit, .stop) { flex-direction: column; gap: 2px; padding: 4px 14px; font-size: 14px; }
+}
 /* an upright tablet: the big buttons take a whole row, the three that take notes away go beside the lengths */
 @media (max-width: 900px) {
   .dock { grid-template-areas: "actions actions" "xylophone xylophone" "durations edits"; gap: 10px; }
@@ -541,7 +544,6 @@ kbd { font: 600 12px var(--mono); padding: 2px 7px; border-radius: 6px; border: 
   .dock { grid-template-areas: "actions actions" "xylophone xylophone" "durations edits"; gap: 8px; }
   .actions { gap: 6px; }
   .act { flex: 1 1 0; flex-direction: column; gap: 2px; min-height: 54px; padding: 4px; border-radius: 14px; font-size: 12px; }
-  .act.round { flex: none; width: 48px; min-height: 48px; border-radius: 50%; }
   .act.stop { min-width: 0; font-size: 15px; flex-direction: row; gap: 8px; }
   .edits { gap: 5px; }
   .act.edit { flex: none; width: 56px; min-width: 0; min-height: 56px; padding: 2px; border-radius: 12px; font-size: 10px; line-height: 1.1; }
@@ -578,7 +580,6 @@ kbd { font: 600 12px var(--mono); padding: 2px 7px; border-radius: 6px; border: 
   .paper { min-height: 150px; }
   .dock { grid-template-areas: "actions edits" "xylophone durations"; gap: 6px 10px; }
   .act { flex: 0 1 auto; flex-direction: row; gap: 6px; min-height: 38px; padding: 0 14px; font-size: 13px; }
-  .act.round { width: 40px; min-height: 40px; padding: 0; }
   .act.edit { width: auto; min-width: 54px; min-height: 40px; flex-direction: column; gap: 0; padding: 2px 6px; font-size: 9.5px; line-height: 1.1; }
   .act.edit svg { width: 19px; height: 19px; }
   .xylophone { height: 56px; }
@@ -589,6 +590,11 @@ kbd { font: 600 12px var(--mono); padding: 2px 7px; border-radius: 6px; border: 
   .length-icon { width: 20px; height: 32px; }
   .bubble { font-size: 13px; padding: 4px 12px; }
   .message.done { font-size: 15px; }
+}
+/* a small phone lying down: no room for all the words, the robot-to-the-start is its drawing alone */
+@media (max-height: 520px) and (max-width: 760px) {
+  .act.home { flex: none; padding: 0 9px; }
+  .act.home span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

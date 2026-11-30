@@ -58,7 +58,7 @@ derrière des boutons en haut. Tout tient dans la fenêtre ; seule la partition 
   poser au sol** avec le nom de la note, le robot virtuel qui roule dessus, et sous les bandes **ce que le robot lit**. De gauche à
   droite, c'est à la fois le temps de la musique et la distance au sol ; une longue partition continue à la ligne. La taille dépend de
   l'écran seulement (`zoomFor`) : la musique ne change pas de taille pendant qu'on l'écrit. La note jouée ou lue s'allume et saute.
-- **En bas** : « Écouter », « Rouler et lire », « Lire à la main » (ou « Stop »), robot au départ ; « Annuler », « Effacer une note »,
+- **En bas** : « Écouter », « Rouler et lire », « Lire à la main » (ou « Stop »), « Au départ » (le robot virtuel) ; « Annuler », « Effacer une note »,
   « Tout effacer » (garder le doigt appuyé) ; les notes en **lames de xylophone** (la plus grave est la plus longue), chacune de la
   couleur qui la joue, et le silence ; la durée (noire, blanche, blanche pointée, ronde, avec un point par temps).
 - **Corriger, directement sur la partition** (comme l'éditeur de cartes de thymio3-cards) : toucher une note la choisit ; sous sa
