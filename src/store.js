@@ -85,14 +85,24 @@ export class Telemetry {
 
   // A note (or a rest: n = -1), after the chosen one, which it then becomes; at the end when none is chosen. False when the score is full.
   addNote(n) {
-    if (this.s.score.length >= SCORE_MAX || !(n === REST || NOTES[n])) return false;
+    const chosen = this.s.selected >= 0;
+    return this.place(chosen ? this.s.selected + 1 : this.s.score.length, { n, d: this.s.beats }, chosen);
+  }
+
+  // The event `e` put before the one that is at `at` (the length of the score: at the end), chosen or not.
+  place(at, e, choose) {
+    if (this.s.score.length >= SCORE_MAX || !(e.n === REST || NOTES[e.n])) return false;
     const score = [...this.s.score];
-    const at = this.s.selected >= 0 ? this.s.selected + 1 : score.length;
-    score.splice(at, 0, { n, d: this.s.beats });
-    if (this.s.selected >= 0) this.s.selected = at;
+    const i = Math.max(0, Math.min(score.length, at));
+    score.splice(i, 0, e);
+    this.s.selected = choose ? i : -1;
+    if (choose) this.s.beats = e.d;
     this.setScore(score);
     return true;
   }
+
+  // A bar of the xylophone put down on the score: its note goes there, and none is chosen.
+  dropNote(n, at) { return this.place(at, { n, d: this.s.beats }, false); }
 
   // A key of the xylophone: the chosen note (or rest) becomes this one, as long as it was; with none chosen it is added at the end.
   writeNote(n) {
@@ -103,12 +113,11 @@ export class Telemetry {
     return true;
   }
 
-  // One more note after the chosen one, the same as it, which is then chosen: the keys change it.
-  insertNote() {
-    const e = this.s.score[this.s.selected];
-    if (!e) return false;
-    this.s.beats = e.d;
-    return this.addNote(e.n);
+  // One more note beside the chosen one (side -1: before it, 1: after it), the same as it, which is then chosen: the keys change it.
+  insertNote(side = 1) {
+    const i = this.s.selected;
+    const e = this.s.score[i];
+    return !!e && this.place(side < 0 ? i : i + 1, { ...e }, true);
   }
 
   select(i) {
@@ -154,6 +163,31 @@ export class Telemetry {
     const score = this.s.score.filter((_, k) => k !== i);
     if (this.s.selected >= 0) this.s.selected = score.length ? Math.max(0, i - 1) : -1;
     if (this.s.selected >= 0) this.s.beats = score[this.s.selected].d;
+    this.setScore(score);
+  }
+
+  // The note `i` goes (its red pastille, or carried to the eraser): the one that was chosen stays chosen, if it is another.
+  eraseNote(i) {
+    if (!this.s.score[i]) return;
+    const chosen = this.s.selected;
+    this.s.selected = chosen === i ? -1 : chosen > i ? chosen - 1 : chosen;
+    this.setScore(this.s.score.filter((_, k) => k !== i));
+  }
+
+  // The note `from` carried to the place before the one that is at `gap` (the length of the score: to the end). The chosen note
+  // stays the chosen one.
+  moveTo(from, gap) {
+    const e = this.s.score[from];
+    if (!e || gap === from || gap === from + 1) return;
+    const score = this.s.score.filter((_, k) => k !== from);
+    const to = Math.max(0, Math.min(score.length, gap > from ? gap - 1 : gap));
+    score.splice(to, 0, e);
+    const chosen = this.s.selected;
+    if (chosen === from) this.s.selected = to;
+    else if (chosen >= 0) {
+      const without = chosen > from ? chosen - 1 : chosen;
+      this.s.selected = without >= to ? without + 1 : without;
+    }
     this.setScore(score);
   }
 

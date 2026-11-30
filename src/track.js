@@ -8,7 +8,14 @@ import { LEAD_MM, TAIL_MM, STOP_BAR_MM } from './spec.js';
 export const STRIP_Y = 90;                   // the top of the strip (the staff and its Do, on a short line under it, are above)
 export const STRIP_H = 40;
 export const MARK_Y = STRIP_Y + STRIP_H + 18;       // the middle of what was read
-export const ROW_H = MARK_Y + 20;
+export const ROW_H = MARK_Y + 23;
+
+// ---- the pastilles of the chosen note (components/Track.jsx) ----------------------------------------------------
+export const PASTILLE_R = 15.5;                      // "erase" and "done", under its colour
+export const PASTILLE_APART = 19;                    // their middles, left and right of the middle of its place
+export const FOOT_W = 2 * (PASTILLE_APART + PASTILLE_R + 3);      // the chosen place is at least this wide where they are
+export const PASTILLE_Y = STRIP_Y + STRIP_H + 5 + PASTILLE_R;
+export const PLUS_R = 11.5;                          // "add a note", on the strip at both sides
 
 // ---- how much the drawing is enlarged --------------------------------------------------------------------------
 export const ZOOM_MIN = 1.25;                // on a small screen
@@ -126,6 +133,30 @@ export function mmAtPoint(layout, px, py) {
   if (r === 0 && px < LEFT) return Math.max(-LEAD_MM, (px - LEFT) / LEAD_PPM);
   const mm = row.mm0 + Math.max(0, px - LEFT) / layout.ppm;
   return r === layout.rows.length - 1 ? mm : Math.min(row.mm1 - 0.5, mm);
+}
+
+// Where a note carried to the point (px, py) of the picture would go: before the event `at` (the number of events: after the last one);
+// `row` and `x` say where to show it.
+export function gapAt(layout, px, py) {
+  const { items, rows } = layout;
+  if (!items.length) return { at: 0, row: 0, x: LEFT };
+  const r = Math.max(0, Math.min(rows.length - 1, Math.floor(py / ROW_H)));
+  const here = rows[r].items;
+  if (!here.length) return { at: items.length, row: r, x: LEFT };        // the line that has only the end of the strip
+  const next = here.find((it) => px < it.x + it.w / 2);
+  if (next) return { at: next.i, row: r, x: next.x };
+  const last = here[here.length - 1];
+  return { at: last.i + 1, row: r, x: last.x + last.w };
+}
+
+// Where the pastilles of a chosen place are: their middle, kept inside the picture, and the two sides where a note can be added.
+export function pastilleSpots(layout, item) {
+  const within = (x, half) => Math.max(half, Math.min(layout.width - half, x));
+  return {
+    x: within(item.x + item.w / 2, FOOT_W / 2),
+    before: within(item.x, PLUS_R + 1),
+    after: within(item.x + item.w, PLUS_R + 1),
+  };
 }
 
 // The pieces of the strip on each line: [{ row, c, x, w, mm, sep, from, label }]. A stripe cut by the end of a line is in two pieces; its

@@ -3,6 +3,7 @@ import Paper from './components/Paper.jsx';
 import Track from './components/Track.jsx';
 import Bubble from './components/Bubble.jsx';
 import Dock from './components/Dock.jsx';
+import DragGhost from './components/DragGhost.jsx';
 import Panel from './components/Panel.jsx';
 import Songs from './components/Songs.jsx';
 import Prepare from './components/Prepare.jsx';
@@ -22,9 +23,10 @@ import { supportsBluetooth } from './api.js';
 import { CMD } from './protocol.js';
 import { APP_LINKS, applyConfig, decodeConfig, encodeConfig } from './share.js';
 import { cleanName, formatWhen, randomName } from './names.js';
-import { REST, DEFAULT_SPEED, UNIT_DEFAULT, NOTES, mmPerUnit } from './spec.js';
+import { REST, DEFAULT_SPEED, UNIT_DEFAULT, NOTES, SCORE_MAX, mmPerUnit } from './spec.js';
 import { EXAMPLES, parseScore, scoreText, stripesFromScore, stripLength, floorColourAt, startX, compare, speedCheck, beatSeconds, tempo } from './score.js';
 import { readingMarks } from './track.js';
+import { useDrag } from './useDrag.js';
 import { playNote, playScore, robotSound, silence, wakeSound } from './sound.js';
 
 const load = (key, fallback) => { try { const v = localStorage.getItem(key); return v == null ? fallback : v; } catch { return fallback; } };
@@ -252,6 +254,31 @@ export default function App() {
   const add = useCallback((n) => change((store) => {
     if (store.writeNote(n) && n !== REST && soundRef.current) playNote(n, store.s.instrument, 0.4);
   }), [change]);
+  // ---- notes that are carried: from the xylophone to a place of the score, from a place to another, to the eraser -------------
+  const dropRef = useRef(null);
+  const eraserRef = useRef(null);
+  const { drag, onPointerDown: grab } = useDrag({
+    dropRef,
+    eraserRef,
+    onDrop: ({ kind, n, index }, at) => change((store) => {
+      if (kind === 'move') store.moveTo(index, at);
+      else if (store.dropNote(n, at) && n !== REST && soundRef.current) playNote(n, store.s.instrument, 0.4);
+    }),
+    onErase: (index) => change((store) => store.eraseNote(index)),
+    onTap: ({ kind, n, index }) => { if (kind === 'move') change((store) => store.select(index)); else add(n); },
+  });
+  // a touch on the sheet beside the notes: done with the chosen one
+  const touchSheet = (e) => {
+    if (tele.current.s.selected >= 0 && !e.target.closest('.event, .pastille, .robot, button')) edit((s) => s.select(-1));
+  };
+  // how a button works, said for a moment
+  const [hint, setHint] = useState(0);
+  useEffect(() => {
+    if (!hint) return undefined;
+    const id = setTimeout(() => setHint(0), 2500);
+    return () => clearTimeout(id);
+  }, [hint]);
+
   const listen = useCallback(() => {
     if (stopListening.current) { endListening(); return; }
     const s = tele.current.s;
@@ -317,6 +344,7 @@ export default function App() {
         if (!n) return;
         e.preventDefault();
         const from = k.snap.selected;
+        if (e.shiftKey && from >= 0) { k.change((s) => s.moveNote(e.key === 'ArrowLeft' ? -1 : 1)); return; }
         const to = from < 0 ? (e.key === 'ArrowLeft' ? n - 1 : 0) : Math.max(0, Math.min(n - 1, from + (e.key === 'ArrowLeft' ? -1 : 1)));
         if (to !== from) k.change((s) => s.select(to));
       } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && k.snap.selected >= 0) { e.preventDefault(); k.change((s) => s.shiftPitch(e.key === 'ArrowUp' ? 1 : -1)); }
@@ -361,6 +389,13 @@ export default function App() {
   // with nothing written, what has been read is then the score: its notes are changed and erased like any others
   const toTake = ghost && snap.state === 'idle' && !snap.reading.active;
   useEffect(() => { if (toTake) tele.current.takeReading(); }, [toTake]);
+
+  // the pastilles of the chosen note (the notes shown while the score is empty are not yet the score: none is chosen)
+  const noteTools = !ghost && snap.selected >= 0 ? {
+    onErase: () => change((s) => s.eraseNote(s.s.selected)),
+    onDone: () => edit((s) => s.select(-1)),
+    onInsert: snap.score.length < SCORE_MAX ? (side) => change((s) => s.insertNote(side)) : null,
+  } : null;
 
   const tools = [['songs', MusicIcon, t.tools.songs], ['prepare', ScissorsIcon, t.tools.prepare], ['robot', RobotIcon, t.tools.robot]];
 
@@ -411,11 +446,11 @@ export default function App() {
       <main className="stage">
         <Paper
           label={t.score.title}
+          onClick={touchSheet}
           over={(
             <Bubble
-              t={t} score={snap.score} selected={snap.selected} check={check} onSpeed={() => setPanel('robot')} taken={snap.taken}
-              onShift={(d) => edit((s) => s.shiftPitch(d))} onMove={(d) => edit((s) => s.moveNote(d))} onRemove={() => edit((s) => s.removeNote())}
-              onInsert={() => edit((s) => s.insertNote())} onDone={() => edit((s) => s.select(-1))} onCopy={() => edit((s) => s.copyReading())}
+              t={t} chosen={!!noteTools} check={check} onSpeed={() => setPanel('robot')} taken={snap.taken} hint={hint ? t.score.clearHint : ''}
+              onCopy={() => edit((s) => s.copyReading())}
               online={online} sending={sending} state={snap.state} edge={snap.edge} live={live} result={result} read={heardRead} mode={snap.reading.mode} active={active}
             />
           )}
@@ -426,7 +461,7 @@ export default function App() {
                 t={t} lang={lang} height={height} lengths={lengths} events={shownEvents} stripes={ghost ? stripesFromScore(heardRead, snap.unit) : stripes} unit={snap.unit} ghost={ghost}
                 selected={ghost ? -1 : snap.selected} current={current} marks={marks} onSelect={(i) => change((s) => s.select(i))}
                 robot={live ? null : { x: snap.x, state: snap.state, shown: snap.shown, seen: floorColourAt(stripes, snap.x), edge: snap.edge, onPlace: place }}
-                follow={follow}
+                follow={follow} tools={noteTools} onGrab={grab} drag={drag} dropRef={dropRef}
               />
               {!shownEvents.length && (
                 <div className="welcome">
@@ -441,9 +476,12 @@ export default function App() {
           t={t} count={snap.score.length} chosen={snap.score[snap.selected]?.n ?? null} beats={snap.beats} busy={snap.state !== 'idle'} online={online} sending={sending} virtual={!live} listening={listening} canUndo={snap.history.length > 0}
           onAdd={add} onBeats={(d) => edit((s) => s.setBeats(d))} onListen={listen} onDrive={() => read('drive')} onHand={() => read('hand')} onStop={stop}
           onHome={() => place(startX())} onUndo={() => edit((s) => s.undo())} onErase={() => change((s) => s.removeNote())}
-          onClear={() => change((s) => s.clearScore())}
+          onClear={() => { setHint(0); change((s) => s.clearScore()); }} onClearHint={() => setHint((h) => h + 1)}
+          onGrab={grab} eraserRef={eraserRef} erasing={!!drag?.eraser}
         />
       </main>
+
+      {drag && <DragGhost t={t} drag={drag} />}
 
       {panel === 'songs' && (
         <Panel t={t} title={t.tools.songs} onClose={closePanel}>

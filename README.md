@@ -59,10 +59,14 @@ derrière des boutons en haut. Tout tient dans la fenêtre ; seule la partition 
   droite, c'est à la fois le temps de la musique et la distance au sol ; une longue partition continue à la ligne. La taille dépend de
   l'écran seulement (`zoomFor`) : la musique ne change pas de taille pendant qu'on l'écrit. La note jouée ou lue s'allume et saute.
 - **En bas** : « Écouter », « Rouler et lire », « Lire à la main » (ou « Stop »), robot au départ ; « Annuler », « Effacer une note »,
-  « Tout effacer » ; les notes en **lames de xylophone** (la plus grave est la plus longue), chacune de la couleur qui la joue, et le
-  silence ; la durée (noire, blanche, blanche pointée, ronde, avec un point par temps).
-- **Corriger** : toucher la note sur la portée, puis la bonne lame (ou une autre durée). La note choisie montre aussi ses outils :
-  déplacer, plus haut, plus bas, ajouter une note après, enlever. Toucher une note pendant que le robot lit l'arrête.
+  « Tout effacer » (garder le doigt appuyé) ; les notes en **lames de xylophone** (la plus grave est la plus longue), chacune de la
+  couleur qui la joue, et le silence ; la durée (noire, blanche, blanche pointée, ronde, avec un point par temps).
+- **Corriger, directement sur la partition** (comme l'éditeur de cartes de thymio3-cards) : toucher une note la choisit ; sous sa
+  couleur, une pastille **rouge** l'efface et une **verte** valide ; un **+** de chaque côté ajoute une note à côté ; une autre lame
+  (ou durée) la change. Toucher à côté valide aussi.
+- **Glisser** (`src/useDrag.js`) : une lame entre deux notes l'insère là (un trait montre où) ; une note de la partition à une autre
+  place la déplace, sur « Effacer une note » l'enlève. Au doigt, tenir un instant une note de la partition avant de la tirer : un
+  glissement fait toujours défiler la musique.
 - **Après une lecture** : en roulant, le robot s'arrête de lui-même au noir de la fin. Avec une partition vide, les notes lues **sont
   alors la partition**, à modifier comme les autres (« Annuler » les retire).
 - **Les messages** s'affichent sur le bas de la partition : ce que fait le robot, la comparaison (juste, faux, durée différente, avec

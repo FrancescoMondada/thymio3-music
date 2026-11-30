@@ -2,7 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import RobotBody from './RobotBody.jsx';
 import { Clef, Note, TOP, GAP, BOTTOM } from './Staff.jsx';
 import { PRINT_CSS, ON_COLOUR, LED_CSS, MENU_LIGHTS, GROUND_AHEAD_MM, colourOfNote, noteOfColour } from '../spec.js';
-import { layoutTrack, zoomFor, stripPieces, robotSpot, mmAtPoint, ROW_H, STRIP_Y, STRIP_H, MARK_Y, LEFT, RIGHT } from '../track.js';
+import {
+  layoutTrack, zoomFor, stripPieces, robotSpot, mmAtPoint, gapAt, pastilleSpots,
+  ROW_H, STRIP_Y, STRIP_H, MARK_Y, LEFT, RIGHT, PASTILLE_R, PASTILLE_APART, PASTILLE_Y, FOOT_W, PLUS_R,
+} from '../track.js';
 import { cm, useSize } from '../util.js';
 import { fmt, beatsText } from '../i18n.js';
 
@@ -35,6 +38,49 @@ function Mark({ t, entry, x, y }) {
   );
 }
 
+// A round button drawn in the picture, with a larger place to touch round it.
+function Pastille({ kind, x, y, r, label, onPress, area, icon }) {
+  return (
+    <g
+      className={`pastille ${kind}`} role="button" tabIndex={0} aria-label={label} onClick={onPress}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onPress(); } }}
+    >
+      <title>{label}</title>
+      {area ? <rect className="hit" {...area} /> : <circle className="hit" cx={x} cy={y} r={r + 5} />}
+      <circle className="disc" cx={x} cy={y} r={r} />
+      <path d={icon} transform={`translate(${x} ${y})`} />
+    </g>
+  );
+}
+const ICON = {
+  erase: 'M-7 -5 H7 M-3 -5 V-8 H3 V-5 M-5 -5 L-4 7.5 H4 L5 -5 M-1.5 -1.5 V4 M1.5 -1.5 V4',
+  done: 'M-7.5 0.5 L-2.5 5.5 L8 -5.5',
+  plus: 'M-5.5 0 H5.5 M0 -5.5 V5.5',
+};
+
+// The chosen note's own buttons, in its grey place: under its colour a red one (erase) and a green one (done); on the strip, one at each
+// side to add a note there.
+function NoteTools({ t, layout, item, tools }) {
+  const spots = pastilleSpots(layout, item);
+  const top = item.row * ROW_H;
+  const under = top + STRIP_Y + STRIP_H + 3;
+  const middle = top + STRIP_Y + STRIP_H / 2;
+  const half = (side) => ({ x: side < 0 ? spots.x - FOOT_W / 2 : spots.x, y: under, width: FOOT_W / 2, height: top + ROW_H - under });
+  return (
+    <g className="note-pastilles" role="group" aria-label={fmt(t.score.chosen, { i: item.i + 1 })}>
+      <rect className="foot" x={spots.x - FOOT_W / 2} y={under} width={FOOT_W} height={top + ROW_H - 1 - under} rx="10" />
+      <Pastille kind="erase" x={spots.x - PASTILLE_APART} y={top + PASTILLE_Y} r={PASTILLE_R} area={half(-1)} icon={ICON.erase} label={t.score.remove} onPress={tools.onErase} />
+      <Pastille kind="ok" x={spots.x + PASTILLE_APART} y={top + PASTILLE_Y} r={PASTILLE_R} area={half(1)} icon={ICON.done} label={t.score.done} onPress={tools.onDone} />
+      {tools.onInsert && (
+        <>
+          <Pastille kind="plus before" x={spots.before} y={middle} r={PLUS_R} icon={ICON.plus} label={t.score.insertBefore} onPress={() => tools.onInsert(-1)} />
+          <Pastille kind="plus after" x={spots.after} y={middle} r={PLUS_R} icon={ICON.plus} label={t.score.insertAfter} onPress={() => tools.onInsert(1)} />
+        </>
+      )}
+    </g>
+  );
+}
+
 // The page's one picture: the score on its staff, under each note the stripe that is laid on the floor (as long as it lasts), the virtual
 // robot rolling on the stripes, and under them what the robot reads. It is written large, and long scores go on to further lines, like
 // written music. It lives in a box that scrolls (".score-scroll"), `height` px high.
@@ -44,7 +90,12 @@ function Mark({ t, entry, x, y }) {
 //   marks                   { at, extra }: what was read (track.js, readingMarks)
 //   robot                   the virtual robot { x, state, shown, seen, edge, onPlace }, or null
 //   follow                  the box scrolls to keep what goes on in sight
-export default function Track({ t, lang, events, stripes, unit, height, lengths = false, selected = -1, current = -1, onSelect = null, marks = null, robot = null, follow = false, ghost = false }) {
+//   tools                   { onErase, onDone, onInsert(side) }: what the pastilles of the chosen note do (onInsert null: no room)
+//   onGrab, drag, dropRef   a note that is carried (useDrag.js): taken here, shown where it would go, and where that is
+export default function Track({
+  t, lang, events, stripes, unit, height, lengths = false, selected = -1, current = -1, onSelect = null, marks = null, robot = null,
+  follow = false, ghost = false, tools = null, onGrab = null, drag: carried = null, dropRef = null,
+}) {
   const [ref, size] = useSize({ width: 800, height: ROW_H });
   const svg = useRef(null);
   const [drag, setDrag] = useState(null);            // while the robot is dragged: { offset }
@@ -104,9 +155,23 @@ export default function Track({ t, lang, events, stripes, unit, height, lengths 
   const lights = robot && (robot.state === 'idle' ? MENU_LIGHTS : LIGHTS.map(() => LED_CSS[robot.shown] || null));
   const chosen = layout.items[selected];
   const deep = events.length ? layout.height : STRIP_Y;         // an empty sheet is only its staff
+  const lifted = carried?.kind === 'move' ? carried.index : -1;
+  const target = carried?.target;
+  if (dropRef) {
+    dropRef.current = {
+      box: () => svg.current?.closest('.score-scroll'),
+      // (anywhere on the sheet: the nearest place is meant)
+      at: (x, y) => {
+        const box = svg.current?.closest('.score-scroll')?.getBoundingClientRect();
+        if (!box || x < box.left || x > box.right || y < box.top - 12 || y > box.bottom + 12) return null;
+        const r = svg.current.getBoundingClientRect();
+        return gapAt(layout, (x - r.left) * (layout.width / r.width), (y - r.top) * (deep / r.height));
+      },
+    };
+  }
 
   return (
-    <div className={ghost ? 'track ghost' : 'track'} ref={ref}>
+    <div className={`track${ghost ? ' ghost' : ''}${carried ? ' carrying' : ''}`} ref={ref}>
       <svg ref={svg} width={layout.width * zoom} height={deep * zoom} viewBox={`0 0 ${layout.width} ${deep}`} role="group" aria-label={t.score.staff} data-zoom={zoom.toFixed(2)}>
         {/* behind everything: the place that is chosen, the one being played */}
         {layout.items.map((it) => (it.i === selected || it.i === current) && (
@@ -161,9 +226,11 @@ export default function Track({ t, lang, events, stripes, unit, height, lengths 
           return (
             <g
               key={it.i} transform={`translate(0 ${rowY(it.row)})`}
-              className={`event${e.open ? ' open' : ''}${it.i === current ? ' current' : ''}${onSelect ? ' pickable' : ''}`}
+              className={`event${e.open ? ' open' : ''}${it.i === current ? ' current' : ''}${onSelect ? ' pickable' : ''}${it.i === lifted ? ' lifted' : ''}`}
               role={onSelect ? 'button' : 'img'} tabIndex={onSelect ? 0 : undefined} aria-label={aria} aria-pressed={onSelect ? it.i === selected : undefined}
               onClick={onSelect ? () => onSelect(it.i) : undefined}
+              onPointerDown={onGrab ? (ev) => onGrab(ev, { kind: 'move', n: e.n, d: e.d, index: it.i }) : undefined}
+              onContextMenu={onGrab ? (ev) => ev.preventDefault() : undefined}
               onKeyDown={onSelect ? (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); onSelect(it.i); } } : undefined}
               data-note={e.n} data-beats={e.d} data-mark={read?.mark}
             >
@@ -196,6 +263,9 @@ export default function Track({ t, lang, events, stripes, unit, height, lengths 
             </g>
           </g>
         )}
+
+        {chosen && tools && !carried && <NoteTools t={t} layout={layout} item={chosen} tools={tools} />}
+        {target && <rect className="drop-bar" x={Math.max(1, Math.min(layout.width - 7, target.x - 3))} y={rowY(target.row) + 6} width="6" height={(events.length ? STRIP_Y + STRIP_H : STRIP_Y) - 6} rx="3" />}
       </svg>
     </div>
   );

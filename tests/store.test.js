@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Telemetry, HISTORY_MAX } from '../src/store.js';
 import { parseScore, scoreText, startX } from '../src/score.js';
-import { SCORE_MAX, DEFAULT_SPEED, UNIT_DEFAULT, mmPerUnit } from '../src/spec.js';
+import { REST, SCORE_MAX, DEFAULT_SPEED, UNIT_DEFAULT, mmPerUnit } from '../src/spec.js';
 
 const make = (text = '', more = {}) => new Telemetry({ score: parseScore(text), ...more });
 const stripesText = (stripes) => stripes.map((s) => `${s.c}${s.mm}`).join('');
@@ -242,4 +242,70 @@ test('a change of robot keeps what the person made, not what the robot said', ()
   assert.equal(scoreText(t.s.score), 'cde');
   assert.equal(t.s.speed, 200);
   assert.deepEqual([t.read(), t.s.cal.known, t.s.state], [[], false, 'idle']);
+});
+
+test('a note is added before the chosen one too, and nothing is added to a full score', () => {
+  const t = make('c2d');
+  t.select(1);
+  assert.equal(t.insertNote(-1), true);
+  assert.deepEqual([scoreText(t.s.score), t.s.selected], ['c2dd', 1]);
+  while (t.dropNote(0, 0));
+  assert.equal(t.s.score.length, SCORE_MAX);
+  t.select(3);
+  assert.equal(t.insertNote(1), false);
+});
+
+test('a bar put down on the score goes to that place, with the length shown, and none stays chosen', () => {
+  const t = make('cd');
+  t.select(0);
+  t.setBeats(2);
+  assert.equal(t.dropNote(4, 1), true);
+  assert.deepEqual([scoreText(t.s.score), t.s.selected], ['c2g2d', -1]);
+  t.dropNote(REST, 99);
+  t.dropNote(2, -3);
+  assert.equal(scoreText(t.s.score), 'e2c2g2dz2');
+  assert.equal(t.dropNote(9, 0), false);
+});
+
+test('the note of a pastille or of the eraser goes, and another chosen one stays chosen', () => {
+  const t = make('cdefg');
+  t.select(3);
+  t.eraseNote(1);
+  assert.deepEqual([scoreText(t.s.score), t.s.selected], ['cefg', 2]);
+  t.eraseNote(3);
+  assert.deepEqual([scoreText(t.s.score), t.s.selected], ['cef', 2]);
+  t.eraseNote(2);
+  assert.deepEqual([scoreText(t.s.score), t.s.selected], ['ce', -1]);
+  t.eraseNote(7);
+  assert.equal(scoreText(t.s.score), 'ce');
+  t.undo();
+  assert.equal(scoreText(t.s.score), 'cef');
+});
+
+test('a note is carried to another place; the chosen note stays the same note', () => {
+  const t = make('cdefg');
+  t.moveTo(0, 3);
+  assert.equal(scoreText(t.s.score), 'decfg');
+  t.moveTo(4, 0);
+  assert.equal(scoreText(t.s.score), 'gdecf');
+  const steps = t.s.history.length;
+  t.moveTo(1, 1);
+  t.moveTo(1, 2);
+  t.moveTo(9, 0);
+  assert.deepEqual([scoreText(t.s.score), t.s.history.length], ['gdecf', steps], 'put back where it was: nothing changes');
+  // every pair of places, with every note chosen
+  for (let chosen = 0; chosen < 5; chosen++) {
+    for (let from = 0; from < 5; from++) {
+      for (let gap = 0; gap <= 5; gap++) {
+        const one = make('cdefg');
+        one.select(chosen);
+        const note = one.s.score[chosen].n;
+        const carried = one.s.score[from].n;
+        const before = one.s.score[gap]?.n;
+        one.moveTo(from, gap);
+        assert.equal(one.s.score[one.s.selected].n, note, `${chosen} ${from} ${gap}`);
+        if (gap !== from && gap !== from + 1) assert.equal(one.s.score[one.s.score.findIndex((e) => e.n === carried) + 1]?.n, before, `${from} ${gap}`);
+      }
+    }
+  }
 });

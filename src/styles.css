@@ -366,7 +366,7 @@ kbd { font: 600 12px var(--mono); padding: 2px 7px; border-radius: 6px; border: 
 .track .column.current { fill: color-mix(in srgb, var(--warning) 36%, transparent); }
 .track .frame { fill: none; stroke: var(--focus); stroke-width: 3; }
 .event .hit { fill: transparent; stroke: transparent; stroke-width: 2; }
-.event.pickable { cursor: pointer; }
+.event.pickable { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .event.pickable:hover .hit { fill: color-mix(in srgb, var(--focus) 8%, transparent); }
 .event:focus { outline: none; }
 .event:focus-visible .hit { stroke: var(--focus); stroke-dasharray: 4 3; }
@@ -377,6 +377,9 @@ kbd { font: 600 12px var(--mono); padding: 2px 7px; border-radius: 6px; border: 
 .track.ghost .note { opacity: 0.85; }
 .mark circle { fill: var(--good); }
 .mark path { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+/* "right" is a bare tick: a green disc with a tick is a button, the "done" of the chosen note */
+.mark.ok circle { fill: none; }
+.mark.ok path { stroke: var(--good); stroke-width: 3.8; }
 .mark.rhythm circle { fill: var(--warning); }
 .mark.rhythm path { stroke: #1b1200; }
 /* a note that is not the wanted one: the one the robot read, circled in red (dashed: one too many) */
@@ -393,7 +396,29 @@ kbd { font: 600 12px var(--mono); padding: 2px 7px; border-radius: 6px; border: 
 .track .eye { stroke: #111; stroke-width: 2; }
 .track .ground-eye { fill: #fff; stroke: #111; stroke-width: 1.2; }
 
-/* ---- laid on the bottom of the sheet: what there is to say, or the tools of the chosen note ---------------------- */
+/* ---- editing in the picture itself: the pastilles of the chosen note, a note that is carried ------------------------ */
+.track { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.track .foot { fill: color-mix(in srgb, var(--focus) 18%, var(--surface)); }
+.pastille { cursor: pointer; outline: none; }
+.pastille .hit { fill: transparent; }
+.pastille .disc { stroke: var(--surface); stroke-width: 1.6; filter: drop-shadow(0 1.5px 1.5px rgba(0, 0, 0, 0.35)); }
+.pastille path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.pastille.erase .disc { fill: var(--critical); }
+.pastille.ok .disc { fill: var(--good); }
+.pastille.ok path { stroke-width: 3.4; }
+.pastille.plus .disc { fill: var(--surface); stroke: var(--focus); stroke-width: 2.4; }
+.pastille.plus path { stroke: var(--focus); stroke-width: 2.8; }
+.pastille:hover .disc { filter: brightness(1.12) drop-shadow(0 1.5px 1.5px rgba(0, 0, 0, 0.35)); }
+.pastille:focus-visible .disc { stroke: var(--ink); stroke-width: 2.4; }
+.track.carrying, .track.carrying * { cursor: grabbing !important; }
+.event.lifted .note, .event.lifted .rest { opacity: 0.25; }
+.track .drop-bar { fill: var(--focus); pointer-events: none; }
+.drag-ghost { position: fixed; z-index: 80; pointer-events: none; display: flex; flex-direction: column; align-items: center; width: 72px; padding: 4px 4px 6px; border-radius: 18px; border: 3px solid var(--focus); background: var(--surface); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35); transform: translate(-50%, -100%) translateY(-10px) rotate(-4deg); }
+.drag-ghost svg { display: block; width: 40px; height: 66px; overflow: visible; }
+.drag-ghost b { width: 100%; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--c); color: var(--on); font-size: 17px; line-height: 1.5; text-align: center; overflow: hidden; }
+.drag-ghost.over-eraser { opacity: 0.55; transform: translate(-50%, -100%) translateY(-10px) scale(0.75); border-color: var(--critical); }
+
+/* ---- laid on the bottom of the sheet: what there is to say ------------------------------------------------------ */
 .over { position: absolute; left: 0; right: 0; bottom: 10px; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 12px; pointer-events: none; }
 .bubble { pointer-events: auto; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; padding: 9px 18px; border-radius: 28px; border: 2px solid var(--border-strong); background: var(--surface); color: var(--ink); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16); font-weight: 700; font-size: 17px; text-align: center; }
 .message small { flex-basis: 100%; font-weight: 500; font-size: 12.5px; color: var(--muted); }
@@ -410,15 +435,7 @@ kbd { font: 600 12px var(--mono); padding: 2px 7px; border-radius: 6px; border: 
 .warn-bubble { cursor: pointer; font-size: 14px; background: color-mix(in srgb, var(--warning) 24%, var(--surface)); }
 .warn-bubble svg { flex: none; }
 .warn-bubble span { flex: 1 1 200px; }
-.note-tools { flex-direction: column; gap: 6px; padding: 8px 10px; border-color: var(--focus); border-radius: 34px; }
-.note-tools p { font-size: 14px; font-weight: 700; line-height: 1.2; }
-.note-tools > div { max-width: 100%; display: flex; gap: 8px; }
-.tool-round { width: 56px; height: 56px; flex: 0 1 auto; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--surface); color: var(--ink); cursor: pointer; padding: 0; }
-.tool-round:hover:not(:disabled) { background: var(--surface-2); }
-.tool-round.back svg { transform: rotate(180deg); }
-.tool-round.remove { margin-left: 6px; border-color: var(--critical); color: var(--critical); }
-.tool-round.ok, .tool-round.ok:hover { background: var(--good); border-color: var(--good); color: #fff; }
-.tool-round:disabled { opacity: 0.35; cursor: not-allowed; }
+.message.hint { border-color: var(--critical); }
 
 /* ---- the children's buttons ------------------------------------------------------------------------------------ */
 .dock { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "actions edits" "xylophone durations"; gap: 12px 18px; }
@@ -433,6 +450,18 @@ kbd { font: 600 12px var(--mono); padding: 2px 7px; border-radius: 6px; border: 
 .act.round { flex: none; width: 60px; padding: 0; border-radius: 50%; }
 .act.edit { flex-direction: column; gap: 2px; min-width: 84px; padding: 4px 10px; border-radius: 16px; font-size: 13px; text-align: center; }
 .act.clear { color: var(--critical); }
+/* the eraser, when a note is carried over it */
+.act.erase.ready, .act.erase.ready:hover:not(:disabled) { transform: scale(1.12); border-color: var(--critical); background: color-mix(in srgb, var(--critical) 18%, var(--surface)); color: var(--critical); }
+/* "erase all" is held: it fills while the finger stays */
+.act.hold { position: relative; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.act.hold > :not(.fill) { position: relative; }
+.act.hold .fill { position: absolute; inset: 0; background: color-mix(in srgb, var(--critical) 38%, transparent); transform: scaleX(0); transform-origin: 0 50%; pointer-events: none; }
+.act.hold.holding { border-color: var(--critical); }
+.act.hold.holding .fill { animation: fill linear forwards; }
+.act.hold:active:not(:disabled) { transform: none; }
+.act.wobble { animation: wobble 0.45s; }
+@keyframes fill { to { transform: scaleX(1); } }
+@keyframes wobble { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 .act:disabled { opacity: 0.35; cursor: not-allowed; }
 
 /* the notes, as the bars of a xylophone */
@@ -449,6 +478,7 @@ kbd { font: 600 12px var(--mono); padding: 2px 7px; border-radius: 6px; border: 
 .bar:hover:not(:disabled) { filter: brightness(1.07); }
 .bar:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.22); }
 .bar:disabled { opacity: 0.4; cursor: not-allowed; }
+.bar { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .durations { grid-area: durations; display: flex; gap: 8px; min-width: 0; }
 .duration { width: 78px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 4px 2px; border-radius: 16px; border: 2px solid var(--border-strong); background: var(--surface); color: var(--ink); cursor: pointer; }
 .duration:hover { background: var(--surface-2); }
@@ -528,11 +558,6 @@ kbd { font: 600 12px var(--mono); padding: 2px 7px; border-radius: 6px; border: 
   .pips i { width: 5px; height: 5px; }
   .bubble { font-size: 14px; padding: 7px 12px; }
   .message.done { font-size: 17px; }
-  .note-tools { gap: 5px; padding: 6px; border-radius: 24px; }
-  .note-tools p { font-size: 12px; }
-  .note-tools > div { gap: 5px; }
-  .tool-round { width: 42px; height: 42px; }
-  .tool-round.remove { margin-left: 2px; }
 }
 @media (max-width: 400px) {
   .tool { gap: 3px; padding: 0 2px; font-size: 12.5px; }
@@ -542,8 +567,6 @@ kbd { font: 600 12px var(--mono); padding: 2px 7px; border-radius: 6px; border: 
   .edits { gap: 4px; }
   .act.edit { width: 50px; font-size: 9px; }
   .over { padding: 0 4px; }
-  .note-tools > div { gap: 3px; }
-  .tool-round { width: 38px; height: 38px; }
 }
 /* a phone held lying down: everything lower */
 @media (max-height: 520px) {
@@ -566,8 +589,6 @@ kbd { font: 600 12px var(--mono); padding: 2px 7px; border-radius: 6px; border: 
   .length-icon { width: 20px; height: 32px; }
   .bubble { font-size: 13px; padding: 4px 12px; }
   .message.done { font-size: 15px; }
-  .note-tools p { display: none; }
-  .tool-round { width: 40px; height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

@@ -2,7 +2,10 @@
 // dragged goes where it is drawn.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { layoutTrack, zoomFor, stripPieces, rowOfMm, xOfMm, robotSpot, mmAtPoint, readingMarks, ROW_H, STRIP_Y, LEFT, MIN_WIDTH, ZOOM_MOST } from '../src/track.js';
+import {
+  layoutTrack, zoomFor, stripPieces, rowOfMm, xOfMm, robotSpot, mmAtPoint, readingMarks, gapAt, pastilleSpots,
+  ROW_H, STRIP_Y, STRIP_H, LEFT, MIN_WIDTH, ZOOM_MOST, ZOOM_MIN, PASTILLE_R, PASTILLE_APART, PASTILLE_Y, FOOT_W, PLUS_R,
+} from '../src/track.js';
 import { EXAMPLES, parseScore, stripesFromScore, stripLength, compare, startX } from '../src/score.js';
 import { REST, SCORE_MAX, TAIL_MM, STOP_BAR_MM, UNIT_MIN, UNIT_MAX } from '../src/spec.js';
 
@@ -104,3 +107,35 @@ test('the music is written large on every screen, never wider than it, and a who
   assert.ok(zoomFor(740, 700) > 1.7, 'on a tablet held upright too');
 });
 
+
+test('a note carried over a note goes before it on its left half and after it on its right half', () => {
+  each((score, layout) => {
+    for (const it of layout.items) {
+      const y = it.row * ROW_H + STRIP_Y;
+      assert.deepEqual(gapAt(layout, it.x + 1, y), { at: it.i, row: it.row, x: it.x });
+      const after = gapAt(layout, it.x + it.w - 1, y);
+      assert.deepEqual([after.at, after.row], [it.i + 1, it.row]);
+      assert.ok(Math.abs(after.x - it.x - it.w) < 1e-6);
+    }
+    // anywhere on the sheet there is a place
+    for (const [x, y] of [[-100, -100], [5000, 50000], [0, layout.height - 1]]) {
+      const g = gapAt(layout, x, y);
+      assert.ok(g.at >= 0 && g.at <= score.length && g.row >= 0 && g.row < layout.rows.length && Number.isFinite(g.x), `${x} ${y}`);
+    }
+  });
+  assert.deepEqual(gapAt(layoutTrack([], 800, 40), 300, 40), { at: 0, row: 0, x: LEFT });
+});
+
+test('the pastilles of a chosen note are inside the picture and its line, apart, and large enough for a finger', () => {
+  assert.ok(PASTILLE_Y - PASTILLE_R >= STRIP_Y + STRIP_H + 3 && PASTILLE_Y + PASTILLE_R <= ROW_H - 3, 'under the colour');
+  assert.ok(2 * PASTILLE_APART > 2 * PASTILLE_R, 'they do not touch');
+  assert.ok(2 * PASTILLE_R * ZOOM_MIN >= 38, 'on the smallest screen');
+  each((score, layout) => {
+    for (const it of layout.items) {
+      const s = pastilleSpots(layout, it);
+      assert.ok(s.x - FOOT_W / 2 >= 0 && s.x + FOOT_W / 2 <= layout.width);
+      assert.ok(s.x - FOOT_W / 2 <= it.x + 1 && s.x + FOOT_W / 2 >= it.x + it.w - 1 || it.w > FOOT_W, 'under its place');
+      assert.ok(s.before >= PLUS_R && s.after <= layout.width - PLUS_R && s.after - s.before > 2 * PLUS_R);
+    }
+  });
+});
